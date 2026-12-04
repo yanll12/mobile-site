@@ -39,6 +39,15 @@
   --btn-2-border: #6777c769;
 }
 
+/* Коррекция цвета кнопки для экранов iPhone (Display P3 / OLED),
+   чтобы оттенок выглядел так же, как #4b59d4 на ноутбуке */
+@media (color-gamut: p3) {
+  :root {
+    --btn-1-bg: #5367cc;
+    --btn-1-border: #5367cc;
+  }
+}
+
 *,
 *::before,
 *::after {
