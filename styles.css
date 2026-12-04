@@ -217,7 +217,7 @@ body {
   width: calc(50% - 3px);
   border-radius: 9px;
   background-color: var(--switch-active-bg);
-  box-shadow: 0 2px 6px rgba(80, 104, 220, 0.25);
+  box-shadow: none;
   transition: transform 0.3s cubic-bezier(0.32, 1.15, 0.6, 1);
   pointer-events: none;
 }
