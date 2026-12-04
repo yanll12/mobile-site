@@ -1,7 +1,9 @@
 {
+  "id": "./",
   "name": "Мобильный сайт",
   "short_name": "Сайт",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff"
