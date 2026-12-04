@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Мобильный сайт">
+  <meta name="theme-color" content="#ffffff">
+  <title>Мобильный сайт</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top-header">
+      <div class="top-header-row">
+        <button type="button" class="back-btn" id="pdf-back-btn" aria-label="Убрать PDF">
+          <svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <!-- Текст сверху -->
+        <h1 class="header-title">Текст сверху</h1>
+      </div>
+    </header>
+
+    <div class="top-actions" id="top-actions">
+      <div class="top-switch" data-active="0">
+        <span class="switch-indicator" aria-hidden="true"></span>
+        <button type="button" class="switch-btn is-active" data-index="0" aria-pressed="true">Вариант 1</button>
+        <button type="button" class="switch-btn" data-index="1" aria-pressed="false">Вариант 2</button>
+      </div>
+    </div>
+
+    <div class="app-scroll" id="app-scroll">
+      <div class="app-content" id="app-content">
+        <section class="content">
+          <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden>
+
+          <div class="pdf-empty" id="pdf-empty">
+            <button type="button" class="pdf-upload-btn" id="pdf-upload-btn">
+              <svg class="pdf-upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="18" x2="12" y2="12"></line>
+                <polyline points="9 15 12 12 15 15"></polyline>
+              </svg>
+              <span>Загрузить PDF</span>
+            </button>
+            <p class="pdf-error" id="pdf-error" hidden></p>
+          </div>
+
+          <div class="pdf-viewer" id="pdf-viewer" hidden>
+            <div class="pdf-status" id="pdf-status" hidden>Загрузка PDF...</div>
+            <div class="pdf-pages" id="pdf-pages">
+              <div class="pdf-pages-inner" id="pdf-pages-inner"></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="bottom-actions">
+          <button type="button" class="rect-btn btn-1">Кнопка 1</button>
+          <button type="button" class="rect-btn btn-2">Кнопка 2</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-scrollbar" id="page-scrollbar" aria-hidden="true">
+      <div class="page-scrollbar-thumb" id="page-scrollbar-thumb"></div>
+    </div>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
