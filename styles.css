@@ -203,18 +203,18 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   width: 100%;
-  padding: 2px;
+  padding: 3px;
   border: 1.5px solid var(--switch-border);
-  border-radius: 10px;
+  border-radius: 11px;
   background-color: var(--switch-bg);
 }
 
 .switch-indicator {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc(50% - 2px);
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
   border-radius: 8px;
   background-color: var(--switch-active-bg);
   box-shadow: none;
@@ -229,13 +229,13 @@ body {
 .switch-btn {
   position: relative;
   z-index: 1;
-  height: 28px;
+  height: 32px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--switch-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.01em;
   cursor: pointer;
