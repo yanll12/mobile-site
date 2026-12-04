@@ -785,6 +785,103 @@ function renderFallbackIframe(file) {
   updateScrollbar(false);
 }
 
+function cropPdfCanvasWhitespace(sourceCanvas) {
+  const w = sourceCanvas.width;
+  const h = sourceCanvas.height;
+  if (w < 10 || h < 10) return sourceCanvas;
+
+  const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return sourceCanvas;
+
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const threshold = 245;
+
+  function isContentPixel(x, y) {
+    const idx = (y * w + x) * 4;
+    return (
+      data[idx + 3] > 10 &&
+      (data[idx] < threshold || data[idx + 1] < threshold || data[idx + 2] < threshold)
+    );
+  }
+
+  let top = -1;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if (isContentPixel(x, y)) {
+        top = y;
+        break;
+      }
+    }
+    if (top !== -1) break;
+  }
+
+  if (top === -1) return sourceCanvas;
+
+  let bottom = top;
+  for (let y = h - 1; y >= top; y -= 1) {
+    let found = false;
+    for (let x = 0; x < w; x += 1) {
+      if (isContentPixel(x, y)) {
+        bottom = y;
+        found = true;
+        break;
+      }
+    }
+    if (found) break;
+  }
+
+  let left = 0;
+  for (let x = 0; x < w; x += 1) {
+    let found = false;
+    for (let y = top; y <= bottom; y += 1) {
+      if (isContentPixel(x, y)) {
+        left = x;
+        found = true;
+        break;
+      }
+    }
+    if (found) break;
+  }
+
+  let right = w - 1;
+  for (let x = w - 1; x >= left; x -= 1) {
+    let found = false;
+    for (let y = top; y <= bottom; y += 1) {
+      if (isContentPixel(x, y)) {
+        right = x;
+        found = true;
+        break;
+      }
+    }
+    if (found) break;
+  }
+
+  const contentW = right - left + 1;
+  const contentH = bottom - top + 1;
+  if (contentW < 20 || contentH < 20) return sourceCanvas;
+
+  const pad = Math.round(Math.min(contentW, contentH) * 0.012);
+  const sx = Math.max(0, left - pad);
+  const sy = Math.max(0, top - pad);
+  const ex = Math.min(w, right + 1 + pad);
+  const ey = Math.min(h, bottom + 1 + pad);
+  const cropW = ex - sx;
+  const cropH = ey - sy;
+
+  if (cropW >= w * 0.97 && cropH >= h * 0.97) {
+    return sourceCanvas;
+  }
+
+  const cropped = document.createElement('canvas');
+  cropped.width = cropW;
+  cropped.height = cropH;
+  const croppedCtx = cropped.getContext('2d');
+  croppedCtx.drawImage(sourceCanvas, sx, sy, cropW, cropH, 0, 0, cropW, cropH);
+  sourceCanvas.width = 0;
+  sourceCanvas.height = 0;
+  return cropped;
+}
+
 async function displayPdf(file) {
   const sessionId = ++renderSessionId;
   cancelAnimationFrame(scrollAnimationFrame);
@@ -835,39 +932,44 @@ async function displayPdf(file) {
       if (sessionId !== renderSessionId) return;
 
       const baseViewport = page.getViewport({ scale: 1 });
-      const fitScale = Math.min(
-        availableWidth / baseViewport.width,
-        availableHeight / baseViewport.height
-      );
-      const displayWidth = Math.floor(baseViewport.width * fitScale);
-      const displayHeight = Math.floor(baseViewport.height * fitScale);
-
-      // Рендерим с запасом по чёткости, чтобы при приближении до 4× текст оставался резким
       const maxDim = Math.max(baseViewport.width, baseViewport.height);
+      const widthScale = availableWidth / baseViewport.width;
       const renderScale = Math.min(
-        Math.max(fitScale * dpr * 1.6, (availableWidth / baseViewport.width) * 2),
-        3600 / maxDim
+        Math.max(widthScale * dpr * 1.5, 2.4),
+        3400 / maxDim
       );
       const renderViewport = page.getViewport({ scale: renderScale });
 
-      const canvas = document.createElement('canvas');
-      canvas.className = 'pdf-page-canvas';
-      canvas.width = Math.floor(renderViewport.width);
-      canvas.height = Math.floor(renderViewport.height);
-      canvas.style.width = `${displayWidth}px`;
-      canvas.style.height = `${displayHeight}px`;
-      canvas.dataset.baseWidth = String(baseViewport.width);
-      canvas.dataset.baseHeight = String(baseViewport.height);
+      const rawCanvas = document.createElement('canvas');
+      rawCanvas.width = Math.floor(renderViewport.width);
+      rawCanvas.height = Math.floor(renderViewport.height);
 
-      const context = canvas.getContext('2d');
+      const rawContext = rawCanvas.getContext('2d', { willReadFrequently: true });
 
       await page.render({
-        canvasContext: context,
+        canvasContext: rawContext,
         viewport: renderViewport,
       }).promise;
 
       if (sessionId !== renderSessionId) return;
-      pdfPagesInner.appendChild(canvas);
+
+      // Обрезаем пустые белые поля вокруг документа, чтобы PDF отображался максимально крупно,
+      // но полностью помещался между верхней и нижней панелями без перекрытия
+      const finalCanvas = cropPdfCanvasWhitespace(rawCanvas);
+      const fitScale = Math.min(
+        availableWidth / finalCanvas.width,
+        availableHeight / finalCanvas.height
+      );
+      const displayWidth = Math.floor(finalCanvas.width * fitScale);
+      const displayHeight = Math.floor(finalCanvas.height * fitScale);
+
+      finalCanvas.className = 'pdf-page-canvas';
+      finalCanvas.style.width = `${displayWidth}px`;
+      finalCanvas.style.height = `${displayHeight}px`;
+      finalCanvas.dataset.baseWidth = String(finalCanvas.width);
+      finalCanvas.dataset.baseHeight = String(finalCanvas.height);
+
+      pdfPagesInner.appendChild(finalCanvas);
 
       if (pageNum === 1) {
         pdfStatus.hidden = true;
