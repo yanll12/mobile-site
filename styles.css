@@ -178,8 +178,8 @@ body {
 }
 
 .back-icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
 }
 
 @media (hover: hover) {
@@ -203,19 +203,19 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   width: 100%;
-  padding: 3px;
+  padding: 2px;
   border: 1.5px solid var(--switch-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background-color: var(--switch-bg);
 }
 
 .switch-indicator {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  border-radius: 9px;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 8px;
   background-color: var(--switch-active-bg);
   box-shadow: none;
   transition: transform 0.3s cubic-bezier(0.32, 1.15, 0.6, 1);
@@ -229,13 +229,13 @@ body {
 .switch-btn {
   position: relative;
   z-index: 1;
-  height: 36px;
+  height: 28px;
   border: none;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--switch-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.01em;
   cursor: pointer;
