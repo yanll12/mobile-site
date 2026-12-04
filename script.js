@@ -1,0 +1,911 @@
+const topSwitch = document.querySelector('.top-switch');
+
+if (topSwitch) {
+  const buttons = topSwitch.querySelectorAll('.switch-btn');
+
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const index = button.dataset.index;
+      topSwitch.dataset.active = index;
+
+      buttons.forEach((btn) => {
+        const isActive = btn === button;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+      });
+    });
+  });
+}
+
+// Автоскрывающий скролл на всю высоту страницы и возврат в исходное положение
+const appScroll = document.getElementById('app-scroll');
+const appContent = document.getElementById('app-content');
+const topHeaderEl = document.querySelector('.top-header');
+const topActionsEl = document.getElementById('top-actions');
+const bottomActionsEl = document.querySelector('.bottom-actions');
+const pageScrollbar = document.getElementById('page-scrollbar');
+const pageScrollbarThumb = document.getElementById('page-scrollbar-thumb');
+
+const pdfInput = document.getElementById('pdf-input');
+const pdfEmpty = document.getElementById('pdf-empty');
+const pdfUploadBtn = document.getElementById('pdf-upload-btn');
+const pdfError = document.getElementById('pdf-error');
+const pdfViewer = document.getElementById('pdf-viewer');
+const pdfBackBtn = document.getElementById('pdf-back-btn');
+const pdfStatus = document.getElementById('pdf-status');
+const pdfPages = document.getElementById('pdf-pages');
+const pdfPagesInner = document.getElementById('pdf-pages-inner');
+
+const MAX_PULL_OFFSET = 140;
+const MIN_PDF_ZOOM = 1;
+const MAX_PDF_ZOOM = 4;
+const DOUBLE_TAP_ZOOM = 2.2;
+
+let scrollbarHideTimer = null;
+let wheelReturnTimer = null;
+let scrollAnimationFrame = null;
+let isDraggingScrollbar = false;
+let dragStartY = 0;
+let dragStartScrollTop = 0;
+
+let isTouchActive = false;
+let touchLastY = 0;
+let pullRaw = 0;
+let pullOffset = 0;
+
+// Состояние приближения (зума) PDF
+let pdfZoom = 1;
+let pdfPanX = 0;
+let pdfPanY = 0;
+let isPinching = false;
+let pinchStartDist = 0;
+let pinchStartZoom = 1;
+let pinchLastCenterX = 0;
+let pinchLastCenterY = 0;
+let isPanningPdf = false;
+let panLastX = 0;
+let panLastY = 0;
+let isMousePanning = false;
+let lastTapTime = 0;
+let lastTapX = 0;
+let lastTapY = 0;
+let lastDoubleTapTime = 0;
+let tapStartX = 0;
+let tapStartY = 0;
+let tapMoved = false;
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function isPdfZoomed() {
+  return pdfZoom > 1.01;
+}
+
+function getPdfMetrics() {
+  if (!pdfPages || !pdfPagesInner) return null;
+  const pagesRect = pdfPages.getBoundingClientRect();
+  return {
+    baseLeft: pagesRect.left + pdfPagesInner.offsetLeft,
+    baseTop: pagesRect.top + pdfPagesInner.offsetTop,
+    offsetLeft: pdfPagesInner.offsetLeft,
+    offsetTop: pdfPagesInner.offsetTop,
+    contentW: pdfPagesInner.offsetWidth,
+    contentH: pdfPagesInner.offsetHeight,
+    viewW: pdfPages.clientWidth,
+    viewH: pdfPages.clientHeight,
+  };
+}
+
+function clampPdfPan(zoom, panX, panY) {
+  const m = getPdfMetrics();
+  if (!m || zoom <= 1.001) {
+    return { x: 0, y: 0 };
+  }
+
+  const scaledW = m.contentW * zoom;
+  const scaledH = m.contentH * zoom;
+
+  let clampedX;
+  if (scaledW <= m.viewW) {
+    clampedX = (m.viewW - scaledW) / 2 - m.offsetLeft;
+  } else {
+    clampedX = clamp(panX, m.viewW - scaledW - m.offsetLeft, -m.offsetLeft);
+  }
+
+  let clampedY;
+  if (scaledH <= m.viewH) {
+    clampedY = (m.viewH - scaledH) / 2 - m.offsetTop;
+  } else {
+    clampedY = clamp(panY, m.viewH - scaledH - m.offsetTop, -m.offsetTop);
+  }
+
+  return { x: clampedX, y: clampedY };
+}
+
+function applyPdfTransform(animate = false) {
+  if (!pdfPagesInner || !pdfPages) return;
+  pdfPagesInner.classList.toggle('is-zoom-animating', animate);
+
+  if (pdfZoom <= 1.001) {
+    pdfZoom = 1;
+    pdfPanX = 0;
+    pdfPanY = 0;
+    pdfPagesInner.style.transform = '';
+    pdfPages.classList.remove('is-zoomed', 'is-panning');
+  } else {
+    pdfPagesInner.style.transform = `translate3d(${pdfPanX}px, ${pdfPanY}px, 0) scale(${pdfZoom})`;
+    pdfPages.classList.add('is-zoomed');
+  }
+}
+
+function resetPdfZoom(animate = false) {
+  pdfZoom = 1;
+  pdfPanX = 0;
+  pdfPanY = 0;
+  isPinching = false;
+  isPanningPdf = false;
+  isMousePanning = false;
+  applyPdfTransform(animate);
+}
+
+function zoomPdfAt(targetZoom, clientX, clientY, animate = false, extraDx = 0, extraDy = 0) {
+  const m = getPdfMetrics();
+  if (!m) return;
+
+  const newZoom = clamp(targetZoom, MIN_PDF_ZOOM, MAX_PDF_ZOOM);
+  if (newZoom <= 1.01) {
+    resetPdfZoom(animate);
+    return;
+  }
+
+  const fx = clientX - m.baseLeft;
+  const fy = clientY - m.baseTop;
+  const contentX = (fx - pdfPanX) / pdfZoom;
+  const contentY = (fy - pdfPanY) / pdfZoom;
+
+  const rawPanX = fx - contentX * newZoom + extraDx;
+  const rawPanY = fy - contentY * newZoom + extraDy;
+  const clamped = clampPdfPan(newZoom, rawPanX, rawPanY);
+
+  pdfZoom = newZoom;
+  pdfPanX = clamped.x;
+  pdfPanY = clamped.y;
+  applyPdfTransform(animate);
+}
+
+function panPdfBy(dx, dy) {
+  const m = getPdfMetrics();
+  if (!m || !isPdfZoomed()) return;
+
+  const rawPanX = pdfPanX + dx;
+  const rawPanY = pdfPanY + dy;
+  const clamped = clampPdfPan(pdfZoom, rawPanX, rawPanY);
+
+  const leftoverY = rawPanY - clamped.y;
+  pdfPanX = clamped.x;
+  pdfPanY = clamped.y;
+  applyPdfTransform(false);
+
+  if (Math.abs(leftoverY) > 0.1 && appScroll) {
+    appScroll.scrollTop -= leftoverY;
+    updateScrollbar(true);
+  }
+}
+
+function getTouchDistance(t1, t2) {
+  return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+}
+
+function getTouchCenter(t1, t2) {
+  return {
+    x: (t1.clientX + t2.clientX) / 2,
+    y: (t1.clientY + t2.clientY) / 2,
+  };
+}
+
+function applyRubberBand(distance) {
+  if (distance === 0) return 0;
+  const sign = distance < 0 ? -1 : 1;
+  return sign * MAX_PULL_OFFSET * (1 - Math.exp(-Math.abs(distance) / 220));
+}
+
+function setPullOffset(value, animate = false) {
+  pullOffset = value;
+  if (appContent) {
+    appContent.classList.toggle('is-bouncing', animate);
+    appContent.style.transform = value === 0 ? '' : `translateY(${value}px)`;
+  }
+  if (topActionsEl) {
+    // Верхние 2 кнопки с шапкой едут вниз вместе с контентом, но остаются на месте, когда контент тянут вверх
+    const topBarShift = value > 0 ? value : 0;
+    topActionsEl.classList.toggle('is-bouncing', animate);
+    topActionsEl.style.transform =
+      topBarShift === 0 ? 'translate(-50%, 0)' : `translate(-50%, ${topBarShift}px)`;
+  }
+}
+
+function hideScrollbarLater() {
+  clearTimeout(scrollbarHideTimer);
+  scrollbarHideTimer = setTimeout(() => {
+    if (!isDraggingScrollbar && !isTouchActive && pageScrollbar) {
+      pageScrollbar.classList.remove('is-visible');
+    }
+  }, 850);
+}
+
+function updateScrollbar(show = false, animateThumb = false) {
+  if (!appScroll || !pageScrollbar || !pageScrollbarThumb) return;
+
+  const maxScroll = Math.max(appScroll.scrollHeight - appScroll.clientHeight, 0);
+  const trackHeight = pageScrollbar.clientHeight;
+  const thumbHeight = pageScrollbarThumb.offsetHeight;
+  const maxThumbTop = Math.max(trackHeight - thumbHeight, 0);
+
+  let ratio = maxScroll > 0 ? appScroll.scrollTop / maxScroll : 0;
+
+  if (pullOffset < 0) {
+    ratio = Math.min(1, ratio + (Math.abs(pullOffset) / MAX_PULL_OFFSET) * (1 - ratio));
+  } else if (pullOffset > 0) {
+    ratio = Math.max(0, ratio - (pullOffset / MAX_PULL_OFFSET) * ratio);
+  }
+
+  const thumbTop = ratio * maxThumbTop;
+  pageScrollbarThumb.style.transition = animateThumb
+    ? 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), width 0.15s ease'
+    : 'width 0.15s ease';
+  pageScrollbarThumb.style.transform = `translateY(${thumbTop}px)`;
+
+  if (show) {
+    pageScrollbar.classList.add('is-visible');
+    if (!isDraggingScrollbar && !isTouchActive) {
+      hideScrollbarLater();
+    }
+  }
+}
+
+function smoothReturnToTop() {
+  if (isPdfZoomed() || isPinching) return;
+
+  cancelAnimationFrame(scrollAnimationFrame);
+  clearTimeout(wheelReturnTimer);
+  pullRaw = 0;
+
+  const hadPull = pullOffset !== 0;
+  if (hadPull) {
+    setPullOffset(0, true);
+  }
+
+  const startTop = appScroll ? appScroll.scrollTop : 0;
+  if (startTop <= 0.5) {
+    if (appScroll) appScroll.scrollTop = 0;
+    updateScrollbar(true, hadPull);
+    return;
+  }
+
+  const duration = 380;
+  const startTime = performance.now();
+
+  function step(now) {
+    if (isTouchActive || isDraggingScrollbar || isPdfZoomed() || isPinching) return;
+    const progress = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    appScroll.scrollTop = startTop * (1 - eased);
+    updateScrollbar(true);
+
+    if (progress < 1) {
+      scrollAnimationFrame = requestAnimationFrame(step);
+    } else {
+      appScroll.scrollTop = 0;
+      updateScrollbar(true);
+    }
+  }
+
+  scrollAnimationFrame = requestAnimationFrame(step);
+}
+
+// Жесты приближения и перемещения PDF (pinch-to-zoom, двойной тап, Ctrl+колесо, перетаскивание)
+if (pdfPages) {
+  pdfPages.addEventListener(
+    'touchstart',
+    (event) => {
+      if (pdfViewer.hidden) return;
+
+      if (event.touches.length === 2) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        cancelAnimationFrame(scrollAnimationFrame);
+        clearTimeout(wheelReturnTimer);
+        isTouchActive = false;
+        isPanningPdf = false;
+        pullRaw = 0;
+        if (pullOffset !== 0) setPullOffset(0, false);
+
+        isPinching = true;
+        pinchStartDist = Math.max(getTouchDistance(event.touches[0], event.touches[1]), 1);
+        pinchStartZoom = pdfZoom;
+        const center = getTouchCenter(event.touches[0], event.touches[1]);
+        pinchLastCenterX = center.x;
+        pinchLastCenterY = center.y;
+        return;
+      }
+
+      if (event.touches.length === 1) {
+        const touch = event.touches[0];
+        tapStartX = touch.clientX;
+        tapStartY = touch.clientY;
+        tapMoved = false;
+
+        if (isPdfZoomed()) {
+          event.stopPropagation();
+          isPanningPdf = true;
+          panLastX = touch.clientX;
+          panLastY = touch.clientY;
+          pdfPages.classList.add('is-panning');
+        }
+      }
+    },
+    { passive: false }
+  );
+
+  pdfPages.addEventListener(
+    'touchmove',
+    (event) => {
+      if (pdfViewer.hidden) return;
+
+      if (isPinching && event.touches.length === 2) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const dist = getTouchDistance(event.touches[0], event.touches[1]);
+        const center = getTouchCenter(event.touches[0], event.touches[1]);
+        const targetZoom = pinchStartZoom * (dist / pinchStartDist);
+        const dx = center.x - pinchLastCenterX;
+        const dy = center.y - pinchLastCenterY;
+
+        zoomPdfAt(targetZoom, center.x, center.y, false, dx, dy);
+        pinchLastCenterX = center.x;
+        pinchLastCenterY = center.y;
+        return;
+      }
+
+      if (event.touches.length === 1) {
+        const touch = event.touches[0];
+        if (Math.hypot(touch.clientX - tapStartX, touch.clientY - tapStartY) > 10) {
+          tapMoved = true;
+        }
+
+        if (isPanningPdf && isPdfZoomed()) {
+          event.preventDefault();
+          event.stopPropagation();
+          const dx = touch.clientX - panLastX;
+          const dy = touch.clientY - panLastY;
+          panLastX = touch.clientX;
+          panLastY = touch.clientY;
+          panPdfBy(dx, dy);
+        }
+      }
+    },
+    { passive: false }
+  );
+
+  pdfPages.addEventListener(
+    'touchend',
+    (event) => {
+      if (pdfViewer.hidden) return;
+
+      if (isPinching) {
+        event.stopPropagation();
+        if (event.touches.length < 2) {
+          isPinching = false;
+          if (pdfZoom <= 1.03) {
+            resetPdfZoom(true);
+          } else if (event.touches.length === 1) {
+            isPanningPdf = true;
+            panLastX = event.touches[0].clientX;
+            panLastY = event.touches[0].clientY;
+            pdfPages.classList.add('is-panning');
+          }
+        }
+        return;
+      }
+
+      if (isPanningPdf) {
+        event.stopPropagation();
+        if (event.touches.length === 0) {
+          isPanningPdf = false;
+          pdfPages.classList.remove('is-panning');
+        }
+      }
+
+      // Двойной тап по PDF приближает / отдаляет
+      if (!tapMoved && event.touches.length === 0 && event.changedTouches.length === 1) {
+        const touch = event.changedTouches[0];
+        const now = Date.now();
+        const isCloseTap =
+          now - lastTapTime < 300 &&
+          Math.hypot(touch.clientX - lastTapX, touch.clientY - lastTapY) < 32;
+
+        if (isCloseTap) {
+          event.preventDefault();
+          lastTapTime = 0;
+          lastDoubleTapTime = now;
+          const nextZoom = isPdfZoomed() ? 1 : DOUBLE_TAP_ZOOM;
+          zoomPdfAt(nextZoom, touch.clientX, touch.clientY, true);
+        } else {
+          lastTapTime = now;
+          lastTapX = touch.clientX;
+          lastTapY = touch.clientY;
+        }
+      }
+    },
+    { passive: false }
+  );
+
+  pdfPages.addEventListener(
+    'touchcancel',
+    () => {
+      isPinching = false;
+      isPanningPdf = false;
+      pdfPages.classList.remove('is-panning');
+    },
+    { passive: true }
+  );
+
+  // Двойной клик мышкой на ПК приближает / отдаляет PDF
+  pdfPages.addEventListener('dblclick', (event) => {
+    if (pdfViewer.hidden) return;
+    if (Date.now() - lastDoubleTapTime < 450) return;
+    const nextZoom = isPdfZoomed() ? 1 : DOUBLE_TAP_ZOOM;
+    zoomPdfAt(nextZoom, event.clientX, event.clientY, true);
+  });
+
+  // Ctrl + колесико / щипок на тачпаде для зума PDF
+  pdfPages.addEventListener(
+    'wheel',
+    (event) => {
+      if (pdfViewer.hidden) return;
+
+      if (event.ctrlKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelAnimationFrame(scrollAnimationFrame);
+        clearTimeout(wheelReturnTimer);
+
+        const factor = Math.exp(-event.deltaY * 0.008);
+        zoomPdfAt(pdfZoom * factor, event.clientX, event.clientY, false);
+        return;
+      }
+
+      if (isPdfZoomed()) {
+        event.preventDefault();
+        event.stopPropagation();
+        panPdfBy(-event.deltaX, -event.deltaY);
+      }
+    },
+    { passive: false }
+  );
+
+  // Перетаскивание приближённого PDF мышкой на ПК
+  pdfPages.addEventListener('mousedown', (event) => {
+    if (pdfViewer.hidden || event.button !== 0 || !isPdfZoomed()) return;
+    event.preventDefault();
+    isMousePanning = true;
+    panLastX = event.clientX;
+    panLastY = event.clientY;
+    pdfPages.classList.add('is-panning');
+  });
+
+  window.addEventListener('mousemove', (event) => {
+    if (!isMousePanning) return;
+    const dx = event.clientX - panLastX;
+    const dy = event.clientY - panLastY;
+    panLastX = event.clientX;
+    panLastY = event.clientY;
+    panPdfBy(dx, dy);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!isMousePanning) return;
+    isMousePanning = false;
+    pdfPages.classList.remove('is-panning');
+  });
+}
+
+if (appScroll) {
+  appScroll.addEventListener('scroll', () => updateScrollbar(true), { passive: true });
+
+  appScroll.addEventListener(
+    'touchstart',
+    (event) => {
+      if (isPinching || isPdfZoomed() || event.touches.length !== 1) return;
+      cancelAnimationFrame(scrollAnimationFrame);
+      clearTimeout(wheelReturnTimer);
+      isTouchActive = true;
+      touchLastY = event.touches[0].clientY;
+      pullRaw = 0;
+      if (appContent) appContent.classList.remove('is-bouncing');
+      if (topActionsEl) topActionsEl.classList.remove('is-bouncing');
+      if (pullOffset !== 0) {
+        setPullOffset(0, false);
+      }
+    },
+    { passive: true }
+  );
+
+  appScroll.addEventListener(
+    'touchmove',
+    (event) => {
+      if (isPinching || isPdfZoomed() || !isTouchActive || event.touches.length !== 1) return;
+
+      const currentY = event.touches[0].clientY;
+      const stepY = currentY - touchLastY;
+      touchLastY = currentY;
+
+      const maxScroll = Math.max(appScroll.scrollHeight - appScroll.clientHeight, 0);
+      const atBottom = appScroll.scrollTop >= maxScroll - 1;
+      const atTop = appScroll.scrollTop <= 0;
+
+      if (pullRaw !== 0) {
+        event.preventDefault();
+        const nextRaw = pullRaw + stepY;
+        if ((pullRaw < 0 && nextRaw >= 0) || (pullRaw > 0 && nextRaw <= 0)) {
+          pullRaw = 0;
+          setPullOffset(0, false);
+        } else {
+          pullRaw = nextRaw;
+          setPullOffset(applyRubberBand(pullRaw), false);
+        }
+      } else if ((stepY < 0 && atBottom) || (stepY > 0 && atTop)) {
+        event.preventDefault();
+        pullRaw = stepY;
+        setPullOffset(applyRubberBand(pullRaw), false);
+      }
+
+      updateScrollbar(true);
+    },
+    { passive: false }
+  );
+
+  const onTouchEnd = () => {
+    if (!isTouchActive) return;
+    isTouchActive = false;
+
+    if (isPdfZoomed() || isPinching) return;
+
+    if (pullOffset !== 0 || appScroll.scrollTop > 0) {
+      smoothReturnToTop();
+    } else if (pageScrollbar && pageScrollbar.classList.contains('is-visible')) {
+      hideScrollbarLater();
+    }
+  };
+
+  appScroll.addEventListener('touchend', onTouchEnd, { passive: true });
+  appScroll.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+  appScroll.addEventListener(
+    'wheel',
+    (event) => {
+      if (event.ctrlKey || isPdfZoomed()) return;
+
+      cancelAnimationFrame(scrollAnimationFrame);
+      if (appContent) appContent.classList.remove('is-bouncing');
+      if (topActionsEl) topActionsEl.classList.remove('is-bouncing');
+
+      const maxScroll = Math.max(appScroll.scrollHeight - appScroll.clientHeight, 0);
+      const dy = event.deltaY;
+      const atBottom = appScroll.scrollTop >= maxScroll - 1;
+      const atTop = appScroll.scrollTop <= 0;
+
+      if (pullRaw !== 0 || (dy > 0 && atBottom) || (dy < 0 && atTop)) {
+        event.preventDefault();
+        const nextRaw = Math.max(-420, Math.min(420, pullRaw - dy * 0.65));
+        if ((pullRaw < 0 && nextRaw >= 0) || (pullRaw > 0 && nextRaw <= 0)) {
+          pullRaw = 0;
+          setPullOffset(0, false);
+        } else {
+          pullRaw = nextRaw;
+          setPullOffset(applyRubberBand(pullRaw), false);
+        }
+      }
+
+      updateScrollbar(true);
+
+      clearTimeout(wheelReturnTimer);
+      wheelReturnTimer = setTimeout(() => {
+        if (!isTouchActive && !isDraggingScrollbar && !isPdfZoomed()) {
+          smoothReturnToTop();
+        }
+      }, 220);
+    },
+    { passive: false }
+  );
+}
+
+if (pageScrollbarThumb && appScroll && pageScrollbar) {
+  pageScrollbarThumb.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    cancelAnimationFrame(scrollAnimationFrame);
+    clearTimeout(wheelReturnTimer);
+    isDraggingScrollbar = true;
+    dragStartY = event.clientY;
+    dragStartScrollTop = appScroll.scrollTop;
+    clearTimeout(scrollbarHideTimer);
+    pageScrollbar.classList.add('is-visible');
+    pageScrollbarThumb.setPointerCapture(event.pointerId);
+  });
+
+  pageScrollbarThumb.addEventListener('pointermove', (event) => {
+    if (!isDraggingScrollbar) return;
+
+    const maxScroll = appScroll.scrollHeight - appScroll.clientHeight;
+    if (maxScroll <= 0) return;
+
+    const trackHeight = pageScrollbar.clientHeight;
+    const thumbHeight = pageScrollbarThumb.offsetHeight;
+    const maxThumbTop = Math.max(trackHeight - thumbHeight, 1);
+
+    const deltaY = event.clientY - dragStartY;
+    appScroll.scrollTop = dragStartScrollTop + (deltaY / maxThumbTop) * maxScroll;
+  });
+
+  const endDrag = (event) => {
+    if (!isDraggingScrollbar) return;
+    isDraggingScrollbar = false;
+    if (pageScrollbarThumb.hasPointerCapture(event.pointerId)) {
+      pageScrollbarThumb.releasePointerCapture(event.pointerId);
+    }
+    smoothReturnToTop();
+  };
+
+  pageScrollbarThumb.addEventListener('pointerup', endDrag);
+  pageScrollbarThumb.addEventListener('pointercancel', endDrag);
+}
+
+function syncTopOffset() {
+  const headerH = topHeaderEl ? topHeaderEl.offsetHeight : 54;
+  if (topActionsEl) {
+    topActionsEl.style.top = `${headerH}px`;
+  }
+  const actionsH = topActionsEl ? topActionsEl.offsetHeight : 56;
+  if (appContent) {
+    appContent.style.paddingTop = `${headerH + actionsH}px`;
+  }
+}
+
+syncTopOffset();
+
+[topHeaderEl, topActionsEl].forEach((el) => {
+  if (!el) return;
+  el.addEventListener(
+    'touchmove',
+    (event) => {
+      event.preventDefault();
+    },
+    { passive: false }
+  );
+});
+
+function getAvailablePdfSpace() {
+  syncTopOffset();
+  const width = Math.max(pdfViewer ? pdfViewer.clientWidth : 320, 200);
+  const totalH = appScroll ? appScroll.clientHeight : window.innerHeight;
+  const headerH = topHeaderEl ? topHeaderEl.offsetHeight : 54;
+  const actionsH = topActionsEl ? topActionsEl.offsetHeight : 56;
+  const bottomH = bottomActionsEl ? bottomActionsEl.offsetHeight : 160;
+  const height = Math.max(totalH - headerH - actionsH - bottomH, 180);
+  return { width, height };
+}
+
+function refitPdfCanvases() {
+  if (!pdfPagesInner || !pdfViewer || pdfViewer.hidden) return;
+  const { width: availableWidth, height: availableHeight } = getAvailablePdfSpace();
+  const canvases = pdfPagesInner.querySelectorAll('.pdf-page-canvas');
+
+  canvases.forEach((canvas) => {
+    const baseW = parseFloat(canvas.dataset.baseWidth);
+    const baseH = parseFloat(canvas.dataset.baseHeight);
+    if (!baseW || !baseH) return;
+    const fitScale = Math.min(availableWidth / baseW, availableHeight / baseH);
+    canvas.style.width = `${Math.floor(baseW * fitScale)}px`;
+    canvas.style.height = `${Math.floor(baseH * fitScale)}px`;
+  });
+}
+
+window.addEventListener('resize', () => {
+  syncTopOffset();
+  refitPdfCanvases();
+  if (isPdfZoomed()) {
+    const clamped = clampPdfPan(pdfZoom, pdfPanX, pdfPanY);
+    pdfPanX = clamped.x;
+    pdfPanY = clamped.y;
+    applyPdfTransform(false);
+  }
+  updateScrollbar(false);
+});
+
+// Загрузка и отображение PDF на странице
+if (window.pdfjsLib) {
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+let renderSessionId = 0;
+let currentPdfDoc = null;
+let currentObjectUrl = null;
+
+function cleanupPdfResources() {
+  if (currentPdfDoc) {
+    currentPdfDoc.destroy();
+    currentPdfDoc = null;
+  }
+  if (currentObjectUrl) {
+    URL.revokeObjectURL(currentObjectUrl);
+    currentObjectUrl = null;
+  }
+}
+
+function openFilePicker() {
+  if (!pdfInput) return;
+  pdfInput.value = '';
+  pdfInput.click();
+}
+
+function clearPdf() {
+  renderSessionId += 1;
+  cancelAnimationFrame(scrollAnimationFrame);
+  clearTimeout(wheelReturnTimer);
+  pullRaw = 0;
+  setPullOffset(0, false);
+  resetPdfZoom(false);
+  cleanupPdfResources();
+  pdfPagesInner.style.width = '';
+  pdfPagesInner.style.height = '';
+  pdfPagesInner.replaceChildren();
+  pdfViewer.hidden = true;
+  pdfEmpty.hidden = false;
+  pdfError.hidden = true;
+  pdfStatus.hidden = true;
+  if (pdfInput) pdfInput.value = '';
+  if (appScroll) appScroll.scrollTop = 0;
+  updateScrollbar(false);
+}
+
+function renderFallbackIframe(file) {
+  currentObjectUrl = URL.createObjectURL(file);
+  const iframe = document.createElement('iframe');
+  iframe.className = 'pdf-fallback-frame';
+  iframe.title = file.name;
+  iframe.src = `${currentObjectUrl}#toolbar=0&navpanes=0&scrollbar=0&view=Fit`;
+  pdfPagesInner.style.width = '100%';
+  pdfPagesInner.style.height = '100%';
+  pdfPagesInner.replaceChildren(iframe);
+  pdfStatus.hidden = true;
+  updateScrollbar(false);
+}
+
+async function displayPdf(file) {
+  const sessionId = ++renderSessionId;
+  cancelAnimationFrame(scrollAnimationFrame);
+  clearTimeout(wheelReturnTimer);
+  pullRaw = 0;
+  setPullOffset(0, false);
+  resetPdfZoom(false);
+  cleanupPdfResources();
+
+  pdfError.hidden = true;
+  pdfEmpty.hidden = true;
+  pdfViewer.hidden = false;
+  pdfPagesInner.style.width = '';
+  pdfPagesInner.style.height = '';
+  pdfPagesInner.replaceChildren();
+  if (appScroll) appScroll.scrollTop = 0;
+  pdfStatus.textContent = 'Загрузка PDF...';
+  pdfStatus.hidden = false;
+
+  // Ждём один кадр, чтобы контейнер получил реальные размеры после снятия hidden
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  if (sessionId !== renderSessionId) return;
+
+  if (!window.pdfjsLib) {
+    renderFallbackIframe(file);
+    return;
+  }
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    if (sessionId !== renderSessionId) return;
+
+    const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    if (sessionId !== renderSessionId) {
+      pdfDoc.destroy();
+      return;
+    }
+
+    currentPdfDoc = pdfDoc;
+
+    const { width: availableWidth, height: availableHeight } = getAvailablePdfSpace();
+    const dpr = Math.max(window.devicePixelRatio || 1, 2);
+
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
+      if (sessionId !== renderSessionId) return;
+
+      const page = await pdfDoc.getPage(pageNum);
+      if (sessionId !== renderSessionId) return;
+
+      const baseViewport = page.getViewport({ scale: 1 });
+      const fitScale = Math.min(
+        availableWidth / baseViewport.width,
+        availableHeight / baseViewport.height
+      );
+      const displayWidth = Math.floor(baseViewport.width * fitScale);
+      const displayHeight = Math.floor(baseViewport.height * fitScale);
+
+      // Рендерим с запасом по чёткости, чтобы при приближении до 4× текст оставался резким
+      const maxDim = Math.max(baseViewport.width, baseViewport.height);
+      const renderScale = Math.min(
+        Math.max(fitScale * dpr * 1.6, (availableWidth / baseViewport.width) * 2),
+        3600 / maxDim
+      );
+      const renderViewport = page.getViewport({ scale: renderScale });
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'pdf-page-canvas';
+      canvas.width = Math.floor(renderViewport.width);
+      canvas.height = Math.floor(renderViewport.height);
+      canvas.style.width = `${displayWidth}px`;
+      canvas.style.height = `${displayHeight}px`;
+      canvas.dataset.baseWidth = String(baseViewport.width);
+      canvas.dataset.baseHeight = String(baseViewport.height);
+
+      const context = canvas.getContext('2d');
+
+      await page.render({
+        canvasContext: context,
+        viewport: renderViewport,
+      }).promise;
+
+      if (sessionId !== renderSessionId) return;
+      pdfPagesInner.appendChild(canvas);
+
+      if (pageNum === 1) {
+        pdfStatus.hidden = true;
+      }
+      updateScrollbar(false);
+    }
+
+    pdfStatus.hidden = true;
+    updateScrollbar(false);
+  } catch (err) {
+    if (sessionId !== renderSessionId) return;
+    renderFallbackIframe(file);
+  }
+}
+
+if (pdfUploadBtn && pdfInput) {
+  pdfUploadBtn.addEventListener('click', openFilePicker);
+}
+
+if (pdfBackBtn) {
+  pdfBackBtn.addEventListener('click', clearPdf);
+}
+
+if (pdfInput) {
+  pdfInput.addEventListener('change', () => {
+    const file = pdfInput.files && pdfInput.files[0];
+    if (!file) return;
+
+    const isPdf =
+      file.type === 'application/pdf' ||
+      file.name.toLowerCase().endsWith('.pdf');
+
+    if (!isPdf) {
+      pdfError.textContent = 'Выберите файл в формате PDF';
+      pdfError.hidden = false;
+      return;
+    }
+
+    displayPdf(file);
+  });
+}

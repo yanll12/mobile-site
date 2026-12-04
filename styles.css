@@ -1,0 +1,497 @@
+:root {
+  --page-bg: #ffffff;
+  --app-bg: #ffffff;
+  --back-btn-color: #18181b;
+  --header-title-color: #18181b;
+  --scrollbar-color: rgba(24, 24, 27, 0.35);
+  --scrollbar-width: 2.5px;
+  --scrollbar-length: 70%;
+
+  /* Верхняя панель за переключателем */
+  --top-bar-bg: #ffffff;
+  --top-bar-border: transparent;
+
+  /* Цвета верхнего переключателя */
+  --switch-bg: #ccccd880;
+  
+  --switch-active-bg: #ffffff;
+  --switch-active-text: #000000;
+  --switch-text: #000000;
+
+  /* Цвета кнопки загрузки PDF */
+  --upload-bg: #ffffff;
+  --upload-text: #5068dc;
+  --upload-border: #6777c769;
+
+  /* Нижняя панель за кнопками */
+  --bottom-bar-bg: #ffffff;
+  --bottom-bar-border: #e5e7eb;
+  --bottom-bar-border-width: 1.5px;
+
+  /* Цвета первой кнопки */
+  --btn-1-bg: #5068dc;
+  --btn-1-text: #ffffff;
+  --btn-1-border: #5068dc;
+
+  /* Цвета второй кнопки */
+  --btn-2-bg: #ffffff;
+  --btn-2-text: #5068dc;
+  --btn-2-border: #6777c769;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--page-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  margin: 0 auto;
+  background-color: var(--app-bg);
+  overflow: hidden;
+}
+
+.app-scroll {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.app-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.app-content {
+  min-height: 100%;
+  padding-top: calc(110px + env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  will-change: transform;
+}
+
+.app-content.is-bouncing {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.top-header {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  z-index: 16;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px;
+  background-color: var(--top-bar-bg);
+  touch-action: none;
+}
+
+.top-header-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+}
+
+.top-actions {
+  position: fixed;
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translate(-50%, 0);
+  width: 100%;
+  max-width: 480px;
+  z-index: 14;
+  padding: 2px 16px 12px;
+  background-color: var(--top-bar-bg);
+  border-bottom: 1px solid var(--top-bar-border);
+  touch-action: none;
+  will-change: transform;
+}
+
+.top-actions.is-bouncing {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.header-title {
+  padding: 0 36px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--header-title-color);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.back-btn {
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--back-btn-color);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.back-icon {
+  width: 24px;
+  height: 24px;
+}
+
+@media (hover: hover) {
+  .back-btn:hover {
+    opacity: 0.7;
+  }
+}
+
+.back-btn:active {
+  opacity: 0.5;
+  transform: translateY(-50%) scale(0.92);
+}
+
+.back-btn:focus-visible {
+  outline: 2px solid var(--back-btn-color);
+  outline-offset: 2px;
+}
+
+.top-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  padding: 3px;
+  border: 1.5px solid var(--switch-border);
+  border-radius: 12px;
+  background-color: var(--switch-bg);
+}
+
+.switch-indicator {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 9px;
+  background-color: var(--switch-active-bg);
+  box-shadow: 0 2px 6px rgba(80, 104, 220, 0.25);
+  transition: transform 0.3s cubic-bezier(0.32, 1.15, 0.6, 1);
+  pointer-events: none;
+}
+
+.top-switch[data-active="1"] .switch-indicator {
+  transform: translateX(100%);
+}
+
+.switch-btn {
+  position: relative;
+  z-index: 1;
+  height: 36px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--switch-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.25s ease, transform 0.1s ease;
+}
+
+.switch-btn.is-active {
+  color: var(--switch-active-text);
+}
+
+.switch-btn:active {
+  transform: scale(0.97);
+}
+
+.switch-btn:focus-visible {
+  outline: 2px solid var(--switch-active-bg);
+  outline-offset: -2px;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.pdf-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+.pdf-empty[hidden],
+.pdf-viewer[hidden],
+.pdf-status[hidden],
+.pdf-error[hidden] {
+  display: none;
+}
+
+.pdf-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 210px;
+  padding: 16px 24px;
+  border: 2px dashed var(--upload-border);
+  border-radius: 14px;
+  background-color: var(--upload-bg);
+  color: var(--upload-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.pdf-upload-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .pdf-upload-btn:hover {
+    opacity: 0.88;
+  }
+}
+
+.pdf-upload-btn:active {
+  opacity: 0.8;
+  transform: scale(0.98);
+}
+
+.pdf-upload-btn:focus-visible {
+  outline: 2px solid var(--upload-text);
+  outline-offset: 2px;
+}
+
+.pdf-error {
+  color: #dc2626;
+  font-size: 13px;
+  text-align: center;
+}
+
+.pdf-viewer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pdf-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-size: 14px;
+  color: #52525b;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pdf-pages {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  touch-action: pan-y;
+}
+
+.pdf-pages.is-zoomed {
+  touch-action: none;
+  cursor: grab;
+}
+
+.pdf-pages.is-panning {
+  cursor: grabbing;
+}
+
+.pdf-pages-inner {
+  margin: auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.pdf-pages-inner.is-zoom-animating {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pdf-page-canvas {
+  display: block;
+  background-color: #ffffff;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pdf-fallback-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background-color: #ffffff;
+}
+
+.page-scrollbar {
+  position: absolute;
+  top: 6px;
+  right: 3px;
+  bottom: 6px;
+  width: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  z-index: 20;
+}
+
+.page-scrollbar.is-visible {
+  opacity: 1;
+}
+
+.page-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--scrollbar-width);
+  height: var(--scrollbar-length);
+  min-height: 24px;
+  max-height: 88%;
+  border-radius: 999px;
+  background-color: var(--scrollbar-color);
+  pointer-events: none;
+  cursor: grab;
+  transition: width 0.15s ease;
+}
+
+.page-scrollbar.is-visible .page-scrollbar-thumb {
+  pointer-events: auto;
+}
+
+.page-scrollbar-thumb:active {
+  width: calc(var(--scrollbar-width) + 2px);
+  cursor: grabbing;
+}
+
+.bottom-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  background-color: var(--bottom-bar-bg);
+  border-top: var(--bottom-bar-border-width) solid var(--bottom-bar-border);
+}
+
+.rect-btn {
+  width: 100%;
+  height: 56px;
+  border: 3px solid var(--btn-border);
+  border-radius: 14px;
+  background-color: var(--btn-bg);
+  color: var(--btn-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn-1 {
+  --btn-bg: var(--btn-1-bg);
+  --btn-text: var(--btn-1-text);
+  --btn-border: var(--btn-1-border);
+}
+
+.btn-2 {
+  --btn-bg: var(--btn-2-bg);
+  --btn-text: var(--btn-2-text);
+  --btn-border: var(--btn-2-border);
+}
+
+@media (hover: hover) {
+  .rect-btn:hover {
+    opacity: 0.9;
+  }
+}
+
+.rect-btn:active {
+  opacity: 0.8;
+  transform: scale(0.99);
+}
+
+.rect-btn:focus-visible {
+  outline: 2px solid var(--btn-border);
+  outline-offset: 2px;
+}
