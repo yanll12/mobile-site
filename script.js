@@ -1024,3 +1024,88 @@ if (pdfInput) {
     displayPdf(file);
   });
 }
+
+// Загрузка и выезжающее снизу окошко при нажатии на Кнопку 1
+const btn1 = document.getElementById('btn-1');
+const loadingOverlay = document.getElementById('loading-overlay');
+const bottomSheetBackdrop = document.getElementById('bottom-sheet-backdrop');
+const bottomSheetClose = document.getElementById('bottom-sheet-close');
+
+const BTN1_LOAD_DURATION = 900;
+let btn1LoadTimer = null;
+let isBtn1Loading = false;
+
+function openBottomSheet() {
+  if (!bottomSheetBackdrop) return;
+  bottomSheetBackdrop.classList.add('is-open');
+  bottomSheetBackdrop.setAttribute('aria-hidden', 'false');
+}
+
+function closeBottomSheet() {
+  if (!bottomSheetBackdrop) return;
+  bottomSheetBackdrop.classList.remove('is-open');
+  bottomSheetBackdrop.setAttribute('aria-hidden', 'true');
+}
+
+function startBtn1Flow() {
+  if (isBtn1Loading || !loadingOverlay) return;
+  isBtn1Loading = true;
+  loadingOverlay.classList.add('is-visible');
+  loadingOverlay.setAttribute('aria-hidden', 'false');
+
+  clearTimeout(btn1LoadTimer);
+  btn1LoadTimer = setTimeout(() => {
+    isBtn1Loading = false;
+    loadingOverlay.classList.remove('is-visible');
+    loadingOverlay.setAttribute('aria-hidden', 'true');
+    openBottomSheet();
+  }, BTN1_LOAD_DURATION);
+}
+
+if (btn1) {
+  btn1.addEventListener('click', startBtn1Flow);
+}
+
+if (bottomSheetClose) {
+  bottomSheetClose.addEventListener('click', closeBottomSheet);
+}
+
+if (bottomSheetBackdrop) {
+  bottomSheetBackdrop.addEventListener('click', (event) => {
+    if (event.target === bottomSheetBackdrop) {
+      closeBottomSheet();
+    }
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if (
+    event.key === 'Escape' &&
+    bottomSheetBackdrop &&
+    bottomSheetBackdrop.classList.contains('is-open')
+  ) {
+    closeBottomSheet();
+  }
+});
+
+if (loadingOverlay) {
+  loadingOverlay.addEventListener(
+    'touchmove',
+    (event) => {
+      event.preventDefault();
+    },
+    { passive: false }
+  );
+}
+
+if (bottomSheetBackdrop) {
+  bottomSheetBackdrop.addEventListener(
+    'touchmove',
+    (event) => {
+      if (!event.target.closest('.bottom-sheet-body')) {
+        event.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+}

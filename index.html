@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>Мобильный сайт</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <main class="app">
@@ -61,25 +61,29 @@
         </section>
 
         <div class="bottom-actions">
-          <button type="button" class="rect-btn btn-1">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
-              <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
-              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
-              <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
-              <rect x="6.5" y="6.5" width="4.2" height="4.2" rx="0.8"></rect>
-              <rect x="13.3" y="6.5" width="4.2" height="4.2" rx="0.8"></rect>
-              <rect x="6.5" y="13.3" width="4.2" height="4.2" rx="0.8"></rect>
-              <path d="M13.3 15.5v-2.2h2.2"></path>
-              <path d="M17.5 15.3v2.2h-2.2"></path>
+          <button type="button" class="rect-btn btn-1" id="btn-1">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.2 6.8V2.95a0.75 0.75 0 0 1 0.75-0.75H6.8"></path>
+              <path d="M17.2 2.2h3.85a0.75 0.75 0 0 1 0.75 0.75V6.8"></path>
+              <path d="M21.8 17.2v3.85a0.75 0.75 0 0 1-0.75 0.75H17.2"></path>
+              <path d="M6.8 21.8H2.95a0.75 0.75 0 0 1-0.75-0.75V17.2"></path>
+              <rect x="5.5" y="5.5" width="5.2" height="5.2" rx="0.3" stroke-width="1.45"></rect>
+              <rect x="13.3" y="5.5" width="5.2" height="5.2" rx="0.3" stroke-width="1.45"></rect>
+              <rect x="5.5" y="13.3" width="5.2" height="5.2" rx="0.3" stroke-width="1.45"></rect>
+              <rect x="7.35" y="7.35" width="1.5" height="1.5" rx="0.15" fill="currentColor" stroke="none"></rect>
+              <rect x="15.15" y="7.35" width="1.5" height="1.5" rx="0.15" fill="currentColor" stroke="none"></rect>
+              <rect x="7.35" y="15.15" width="1.5" height="1.5" rx="0.15" fill="currentColor" stroke="none"></rect>
+              <path d="M13.3 15.7V13.3h2.4" stroke-width="1.45"></path>
+              <path d="M18.5 16.1V18.5h-2.4" stroke-width="1.45"></path>
+              <rect x="15.2" y="15.2" width="1.4" height="1.4" rx="0.15" fill="currentColor" stroke="none"></rect>
             </svg>
             <span>Кнопка 1</span>
           </button>
           <button type="button" class="rect-btn btn-2">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 9H6.5A2.5 2.5 0 0 0 4 11.5v6A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-6A2.5 2.5 0 0 0 17.5 9H15"></path>
-              <path d="M12 15V4"></path>
-              <polyline points="8.5 7.5 12 4 15.5 7.5"></polyline>
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8.2 10.2H6.8A2.6 2.6 0 0 0 4.2 12.8v5.1A2.6 2.6 0 0 0 6.8 20.5h10.4a2.6 2.6 0 0 0 2.6-2.6v-5.1a2.6 2.6 0 0 0-2.6-2.6h-1.4"></path>
+              <path d="M12 15.6V4.2"></path>
+              <polyline points="9.1 7.1 12 4.2 14.9 7.1"></polyline>
             </svg>
             <span>Кнопка 2</span>
           </button>
@@ -90,9 +94,32 @@
     <div class="page-scrollbar" id="page-scrollbar" aria-hidden="true">
       <div class="page-scrollbar-thumb" id="page-scrollbar-thumb"></div>
     </div>
+
+    <div class="loading-overlay" id="loading-overlay" aria-hidden="true">
+      <div class="loading-spinner" role="status" aria-label="Загрузка">
+        <svg class="loading-spinner-svg" viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="loading-spinner-track" cx="22" cy="22" r="18"></circle>
+          <circle class="loading-spinner-arc" cx="22" cy="22" r="18"></circle>
+        </svg>
+      </div>
+    </div>
+
+    <div class="bottom-sheet-backdrop" id="bottom-sheet-backdrop" aria-hidden="true">
+      <div class="bottom-sheet" id="bottom-sheet" role="dialog" aria-modal="true" aria-label="Окно">
+        <div class="bottom-sheet-header">
+          <button type="button" class="bottom-sheet-close" id="bottom-sheet-close" aria-label="Закрыть">
+            <svg class="bottom-sheet-close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="bottom-sheet-body" id="bottom-sheet-body"></div>
+      </div>
+    </div>
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>
