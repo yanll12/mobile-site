@@ -1257,3 +1257,38 @@ if (bottomSheetBackdrop) {
     { passive: false }
   );
 }
+
+// Копирование текста по нажатию на иконку справа в Варианте 2
+function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
+  }
+  fallbackCopyText(text);
+  return Promise.resolve();
+}
+
+function fallbackCopyText(text) {
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    document.execCommand('copy');
+  } catch (err) {
+    // Игнорируем, если буфер недоступен
+  }
+  document.body.removeChild(textarea);
+}
+
+document.querySelectorAll('.variant2-copy-btn').forEach((button) => {
+  button.addEventListener('click', () => {
+    const item = button.closest('.variant2-item');
+    const valueEl = item ? item.querySelector('.variant2-value') : null;
+    const text = valueEl ? valueEl.textContent.trim() : '';
+    if (!text) return;
+    copyTextToClipboard(text);
+  });
+});
