@@ -1543,7 +1543,8 @@ document.querySelectorAll('.variant2-copy-btn').forEach((button) => {
   });
 });
 
-// Страница настройки текстов Варианта 2, окна Кнопки 1 и сохранённого PDF
+// Страница настройки текстов, названий кнопок/вариантов, окна Кнопки 1 и сохранённого PDF
+const UI_LABELS_STORAGE_KEY = 'shota-ui-labels';
 const VARIANT2_STORAGE_KEY = 'shota-variant2-items';
 const SHEET_TEXTS_STORAGE_KEY = 'shota-sheet-texts';
 const settingsPage = document.getElementById('settings-page');
@@ -1553,6 +1554,74 @@ const settingsPdfStatus = document.getElementById('settings-pdf-status');
 const settingsPdfUpload = document.getElementById('settings-pdf-upload');
 const settingsPdfDelete = document.getElementById('settings-pdf-delete');
 const variant2Items = Array.from(document.querySelectorAll('.variant2-item'));
+
+const headerTitleEl = document.querySelector('.header-title');
+const switchBtn1El = topSwitch ? topSwitch.querySelector('.switch-btn[data-index="0"]') : null;
+const switchBtn2El = topSwitch ? topSwitch.querySelector('.switch-btn[data-index="1"]') : null;
+const btn1LabelEl = document.querySelector('#btn-1 span');
+const btn2LabelEl = document.querySelector('#btn-2 span');
+const btn2V2LabelEl = document.querySelector('#btn-2-variant-2 span');
+
+const settingsHeaderTitleInput = document.getElementById('settings-header-title');
+const settingsVariant1Input = document.getElementById('settings-variant-1');
+const settingsVariant2Input = document.getElementById('settings-variant-2');
+const settingsBtn1Input = document.getElementById('settings-btn-1');
+const settingsBtn2Input = document.getElementById('settings-btn-2');
+const settingsBtn2V2Input = document.getElementById('settings-btn-2-v2');
+
+function loadSavedUiLabels() {
+  try {
+    const raw = localStorage.getItem(UI_LABELS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function saveUiLabels() {
+  try {
+    localStorage.setItem(
+      UI_LABELS_STORAGE_KEY,
+      JSON.stringify({
+        headerTitle: headerTitleEl ? headerTitleEl.textContent : '',
+        variant1: switchBtn1El ? switchBtn1El.textContent : '',
+        variant2: switchBtn2El ? switchBtn2El.textContent : '',
+        btn1: btn1LabelEl ? btn1LabelEl.textContent : '',
+        btn2: btn2LabelEl ? btn2LabelEl.textContent : '',
+        btn2V2: btn2V2LabelEl ? btn2V2LabelEl.textContent : '',
+      })
+    );
+  } catch (err) {
+    // Игнорируем, если localStorage недоступен
+  }
+}
+
+function initUiLabelsSettings() {
+  const saved = loadSavedUiLabels();
+  const pairs = [
+    { key: 'headerTitle', el: headerTitleEl, input: settingsHeaderTitleInput },
+    { key: 'variant1', el: switchBtn1El, input: settingsVariant1Input },
+    { key: 'variant2', el: switchBtn2El, input: settingsVariant2Input },
+    { key: 'btn1', el: btn1LabelEl, input: settingsBtn1Input },
+    { key: 'btn2', el: btn2LabelEl, input: settingsBtn2Input },
+    { key: 'btn2V2', el: btn2V2LabelEl, input: settingsBtn2V2Input },
+  ];
+
+  pairs.forEach(({ key, el, input }) => {
+    if (saved && typeof saved[key] === 'string' && el) {
+      el.textContent = saved[key];
+    }
+    if (input) {
+      input.value = el ? el.textContent : '';
+      input.addEventListener('input', () => {
+        if (el) el.textContent = input.value;
+        saveUiLabels();
+      });
+    }
+  });
+}
 
 const sheetTitleEl = document.getElementById('sheet-title');
 const sheetToptextEl = document.getElementById('sheet-toptext');
@@ -1762,6 +1831,7 @@ async function restoreSavedPdf() {
   displayPdf(restoredFile, { persist: false });
 }
 
+initUiLabelsSettings();
 initSheetTextsSettings();
 initVariant2Settings();
 restoreSavedPdf();
