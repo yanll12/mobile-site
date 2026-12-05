@@ -1,9 +1,33 @@
 const topSwitch = document.querySelector('.top-switch');
+const switchIndicator = topSwitch ? topSwitch.querySelector('.switch-indicator') : null;
+const variantViewport = document.getElementById('variant-viewport');
 const variantTrack = document.getElementById('variant-track');
 const variantPanels = variantTrack ? variantTrack.querySelectorAll('.variant-panel') : [];
 let activeVariantIndex = 0;
 
+let swipeStartX = 0;
+let swipeStartY = 0;
+let swipeStartTime = 0;
+let swipeAxis = null;
+let swipeDeltaX = 0;
+
+function cancelVariantSwipe() {
+  if (swipeAxis === 'x') {
+    if (variantTrack) {
+      variantTrack.classList.remove('is-swiping');
+      variantTrack.style.transform = '';
+    }
+    if (switchIndicator) {
+      switchIndicator.classList.remove('is-swiping');
+      switchIndicator.style.transform = '';
+    }
+  }
+  swipeAxis = null;
+  swipeDeltaX = 0;
+}
+
 function setActiveVariant(nextIndex) {
+  cancelVariantSwipe();
   const index = Number(nextIndex) === 1 ? 1 : 0;
   const indexStr = String(index);
 
@@ -356,6 +380,7 @@ if (pdfPages) {
 
         cancelAnimationFrame(scrollAnimationFrame);
         clearTimeout(wheelReturnTimer);
+        cancelVariantSwipe();
         isTouchActive = false;
         isPanningPdf = false;
         pullRaw = 0;
@@ -561,8 +586,15 @@ if (appScroll) {
       if (isPinching || isPdfZoomed() || event.touches.length !== 1) return;
       cancelAnimationFrame(scrollAnimationFrame);
       clearTimeout(wheelReturnTimer);
+      cancelVariantSwipe();
       isTouchActive = true;
-      touchLastY = event.touches[0].clientY;
+      const touch = event.touches[0];
+      swipeStartX = touch.clientX;
+      swipeStartY = touch.clientY;
+      swipeStartTime = Date.now();
+      swipeAxis = null;
+      swipeDeltaX = 0;
+      touchLastY = touch.clientY;
       pullRaw = 0;
       if (appContent) appContent.classList.remove('is-bouncing');
       if (topActionsEl) topActionsEl.classList.remove('is-bouncing');
@@ -578,7 +610,59 @@ if (appScroll) {
     (event) => {
       if (isPinching || isPdfZoomed() || !isTouchActive || event.touches.length !== 1) return;
 
-      const currentY = event.touches[0].clientY;
+      const touch = event.touches[0];
+      const totalDx = touch.clientX - swipeStartX;
+      const totalDy = touch.clientY - swipeStartY;
+
+      if (swipeAxis === null) {
+        if (Math.abs(totalDx) < 8 && Math.abs(totalDy) < 8) {
+          touchLastY = touch.clientY;
+          return;
+        }
+
+        if (Math.abs(totalDx) > Math.abs(totalDy) * 1.15) {
+          swipeAxis = 'x';
+          if (pullOffset !== 0) {
+            pullRaw = 0;
+            setPullOffset(0, false);
+          }
+          if (variantTrack) variantTrack.classList.add('is-swiping');
+          if (switchIndicator) switchIndicator.classList.add('is-swiping');
+        } else {
+          swipeAxis = 'y';
+        }
+      }
+
+      if (swipeAxis === 'x') {
+        event.preventDefault();
+        const viewportW =
+          (variantViewport && variantViewport.clientWidth) ||
+          appScroll.clientWidth ||
+          window.innerWidth;
+
+        let effectiveDx = totalDx;
+        if ((activeVariantIndex === 0 && totalDx > 0) || (activeVariantIndex === 1 && totalDx < 0)) {
+          effectiveDx = clamp(totalDx * 0.25, -52, 52);
+        } else if (activeVariantIndex === 0) {
+          effectiveDx = clamp(totalDx, -viewportW, 0);
+        } else {
+          effectiveDx = clamp(totalDx, 0, viewportW);
+        }
+
+        swipeDeltaX = effectiveDx;
+        const offsetX = -activeVariantIndex * viewportW + effectiveDx;
+
+        if (variantTrack) {
+          variantTrack.style.transform = `translate3d(${offsetX}px, 0, 0)`;
+        }
+        if (switchIndicator && viewportW > 0) {
+          const progress = clamp(-offsetX / viewportW, 0, 1);
+          switchIndicator.style.transform = `translateX(${progress * 100}%)`;
+        }
+        return;
+      }
+
+      const currentY = touch.clientY;
       const stepY = currentY - touchLastY;
       touchLastY = currentY;
 
@@ -610,6 +694,31 @@ if (appScroll) {
   const onTouchEnd = () => {
     if (!isTouchActive) return;
     isTouchActive = false;
+
+    if (swipeAxis === 'x') {
+      const dx = swipeDeltaX;
+      const elapsed = Math.max(Date.now() - swipeStartTime, 1);
+      const velocity = dx / elapsed;
+      const viewportW =
+        (variantViewport && variantViewport.clientWidth) ||
+        appScroll.clientWidth ||
+        window.innerWidth;
+
+      cancelVariantSwipe();
+
+      if (activeVariantIndex === 0 && (dx < -viewportW * 0.22 || (dx < -30 && velocity < -0.35))) {
+        setActiveVariant(1);
+      } else if (
+        activeVariantIndex === 1 &&
+        (dx > viewportW * 0.22 || (dx > 30 && velocity > 0.35))
+      ) {
+        setActiveVariant(0);
+      }
+      return;
+    }
+
+    swipeAxis = null;
+    swipeDeltaX = 0;
 
     if (isPdfZoomed() || isPinching) return;
 

@@ -296,6 +296,11 @@ body {
   transform: translate3d(-50%, 0, 0);
 }
 
+.switch-indicator.is-swiping,
+.variant-track.is-swiping {
+  transition: none;
+}
+
 .variant-panel {
   flex: 0 0 50%;
   width: 50%;
@@ -360,12 +365,12 @@ body {
 
 .variant2-copy-btn {
   flex-shrink: 0;
-  margin-right: -6px;
+  margin-right: -7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border: none;
   border-radius: 10px;
   background: transparent;
@@ -377,8 +382,8 @@ body {
 }
 
 .variant2-copy-icon {
-  width: 22px;
-  height: 22px;
+  width: 25px;
+  height: 25px;
 }
 
 @media (hover: hover) {
