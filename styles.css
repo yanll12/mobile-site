@@ -262,6 +262,44 @@ body {
   outline-offset: -2px;
 }
 
+.variant-viewport {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow-x: clip;
+}
+
+.variant-track {
+  display: flex;
+  width: 200%;
+  flex: 1;
+  min-height: 0;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.variant-track[data-active="1"] {
+  transform: translate3d(-50%, 0, 0);
+}
+
+.variant-panel {
+  flex: 0 0 50%;
+  width: 50%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.variant-panel.is-active {
+  pointer-events: auto;
+}
+
 .content {
   position: relative;
   z-index: 1;
@@ -461,6 +499,10 @@ body {
   padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   background-color: var(--bottom-bar-bg);
   border-top: var(--bottom-bar-border-width) solid var(--bottom-bar-border);
+}
+
+#bottom-actions-2 {
+  border-top: none;
 }
 
 .rect-btn {

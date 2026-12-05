@@ -1,18 +1,56 @@
 const topSwitch = document.querySelector('.top-switch');
+const variantTrack = document.getElementById('variant-track');
+const variantPanels = variantTrack ? variantTrack.querySelectorAll('.variant-panel') : [];
+let activeVariantIndex = 0;
+
+function setActiveVariant(nextIndex) {
+  const index = Number(nextIndex) === 1 ? 1 : 0;
+  const indexStr = String(index);
+
+  if (topSwitch) {
+    topSwitch.dataset.active = indexStr;
+    const buttons = topSwitch.querySelectorAll('.switch-btn');
+    buttons.forEach((btn) => {
+      const isActive = Number(btn.dataset.index) === index;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+  }
+
+  if (variantTrack) {
+    variantTrack.dataset.active = indexStr;
+    variantPanels.forEach((panel) => {
+      const isActive = Number(panel.dataset.panel) === index;
+      panel.classList.toggle('is-active', isActive);
+      panel.setAttribute('aria-hidden', String(!isActive));
+      panel.querySelectorAll('button').forEach((btn) => {
+        btn.tabIndex = isActive ? 0 : -1;
+      });
+    });
+  }
+
+  if (activeVariantIndex === index) return;
+  activeVariantIndex = index;
+
+  if (index === 1 && typeof resetPdfZoom === 'function' && isPdfZoomed()) {
+    resetPdfZoom(false);
+  }
+
+  if (appScroll && appScroll.scrollTop > 0) {
+    appScroll.scrollTop = 0;
+  }
+
+  if (typeof updateScrollbar === 'function') {
+    updateScrollbar(false);
+  }
+}
 
 if (topSwitch) {
   const buttons = topSwitch.querySelectorAll('.switch-btn');
 
   buttons.forEach((button) => {
     button.addEventListener('click', () => {
-      const index = button.dataset.index;
-      topSwitch.dataset.active = index;
-
-      buttons.forEach((btn) => {
-        const isActive = btn === button;
-        btn.classList.toggle('is-active', isActive);
-        btn.setAttribute('aria-pressed', String(isActive));
-      });
+      setActiveVariant(button.dataset.index);
     });
   });
 }
@@ -22,7 +60,8 @@ const appScroll = document.getElementById('app-scroll');
 const appContent = document.getElementById('app-content');
 const topHeaderEl = document.querySelector('.top-header');
 const topActionsEl = document.getElementById('top-actions');
-const bottomActionsEl = document.querySelector('.bottom-actions');
+const bottomActionsEl =
+  document.getElementById('bottom-actions-1') || document.querySelector('.bottom-actions');
 const pageScrollbar = document.getElementById('page-scrollbar');
 const pageScrollbarThumb = document.getElementById('page-scrollbar-thumb');
 
@@ -696,6 +735,8 @@ function getPdfScaleSetting() {
   return clamp(parsed, 0.3, 1.5);
 }
 
+let tab0BottomHeight = bottomActionsEl ? bottomActionsEl.offsetHeight : 160;
+
 function getAvailablePdfSpace() {
   syncTopOffset();
   const pdfScale = getPdfScaleSetting();
@@ -703,7 +744,10 @@ function getAvailablePdfSpace() {
   const totalH = appScroll ? appScroll.clientHeight : window.innerHeight;
   const headerH = topHeaderEl ? topHeaderEl.offsetHeight : 54;
   const actionsH = topActionsEl ? topActionsEl.offsetHeight : 56;
-  const bottomH = bottomActionsEl ? bottomActionsEl.offsetHeight : 160;
+  if (activeVariantIndex === 0 && bottomActionsEl && bottomActionsEl.offsetHeight > 0) {
+    tab0BottomHeight = bottomActionsEl.offsetHeight;
+  }
+  const bottomH = tab0BottomHeight || 160;
   const baseHeight = Math.max(totalH - headerH - actionsH - bottomH, 180);
   return {
     width: Math.floor(baseWidth * pdfScale),
@@ -1044,7 +1088,7 @@ if (pdfInput) {
 
 // Загрузка и действия для Кнопки 1 и Кнопки 2
 const btn1 = document.getElementById('btn-1');
-const btn2 = document.getElementById('btn-2');
+const btn2Buttons = document.querySelectorAll('.btn-2');
 const loadingOverlay = document.getElementById('loading-overlay');
 const bottomSheetBackdrop = document.getElementById('bottom-sheet-backdrop');
 const bottomSheetClose = document.getElementById('bottom-sheet-close');
@@ -1137,6 +1181,9 @@ function startBtn2Flow() {
 
   const fileToShare = currentPdfFile;
   if (!fileToShare) {
+    if (activeVariantIndex !== 0) {
+      setActiveVariant(0);
+    }
     if (pdfError) {
       pdfError.textContent = 'Сначала загрузите PDF';
       pdfError.hidden = false;
@@ -1163,9 +1210,9 @@ if (btn1) {
   btn1.addEventListener('click', startBtn1Flow);
 }
 
-if (btn2) {
-  btn2.addEventListener('click', startBtn2Flow);
-}
+btn2Buttons.forEach((button) => {
+  button.addEventListener('click', startBtn2Flow);
+});
 
 if (bottomSheetClose) {
   bottomSheetClose.addEventListener('click', closeBottomSheet);
