@@ -747,6 +747,16 @@ if (window.pdfjsLib) {
 let renderSessionId = 0;
 let currentPdfDoc = null;
 let currentObjectUrl = null;
+let currentPdfFile = null;
+
+function createShareablePdfFile(source, originalName) {
+  const rawName = (originalName || 'document.pdf').trim();
+  const safeName = rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
+  return new File([source], safeName, {
+    type: 'application/pdf',
+    lastModified: Date.now(),
+  });
+}
 
 function cleanupPdfResources() {
   if (currentPdfDoc) {
@@ -773,6 +783,7 @@ function clearPdf() {
   setPullOffset(0, false);
   resetPdfZoom(false);
   cleanupPdfResources();
+  currentPdfFile = null;
   pdfPagesInner.style.width = '';
   pdfPagesInner.style.height = '';
   pdfPagesInner.replaceChildren();
@@ -903,6 +914,10 @@ async function displayPdf(file) {
   setPullOffset(0, false);
   resetPdfZoom(false);
   cleanupPdfResources();
+  currentPdfFile =
+    file instanceof File && file.type === 'application/pdf'
+      ? file
+      : createShareablePdfFile(file, file.name);
 
   pdfError.hidden = true;
   pdfEmpty.hidden = true;
@@ -926,6 +941,8 @@ async function displayPdf(file) {
   try {
     const arrayBuffer = await file.arrayBuffer();
     if (sessionId !== renderSessionId) return;
+
+    currentPdfFile = createShareablePdfFile(arrayBuffer.slice(0), file.name);
 
     const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     if (sessionId !== renderSessionId) {
@@ -1025,15 +1042,30 @@ if (pdfInput) {
   });
 }
 
-// Загрузка и выезжающее снизу окошко при нажатии на Кнопку 1
+// Загрузка и действия для Кнопки 1 и Кнопки 2
 const btn1 = document.getElementById('btn-1');
+const btn2 = document.getElementById('btn-2');
 const loadingOverlay = document.getElementById('loading-overlay');
 const bottomSheetBackdrop = document.getElementById('bottom-sheet-backdrop');
 const bottomSheetClose = document.getElementById('bottom-sheet-close');
 
 const BTN1_LOAD_DURATION = 900;
-let btn1LoadTimer = null;
-let isBtn1Loading = false;
+const BTN2_LOAD_DURATION = 750;
+let actionLoadTimer = null;
+let isActionLoading = false;
+let btn2SkipDelay = false;
+
+function showLoadingOverlay() {
+  if (!loadingOverlay) return;
+  loadingOverlay.classList.add('is-visible');
+  loadingOverlay.setAttribute('aria-hidden', 'false');
+}
+
+function hideLoadingOverlay() {
+  if (!loadingOverlay) return;
+  loadingOverlay.classList.remove('is-visible');
+  loadingOverlay.setAttribute('aria-hidden', 'true');
+}
 
 function openBottomSheet() {
   if (!bottomSheetBackdrop) return;
@@ -1047,23 +1079,92 @@ function closeBottomSheet() {
   bottomSheetBackdrop.setAttribute('aria-hidden', 'true');
 }
 
-function startBtn1Flow() {
-  if (isBtn1Loading || !loadingOverlay) return;
-  isBtn1Loading = true;
-  loadingOverlay.classList.add('is-visible');
-  loadingOverlay.setAttribute('aria-hidden', 'false');
+function downloadPdfFallback(file) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name || 'document.pdf';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 
-  clearTimeout(btn1LoadTimer);
-  btn1LoadTimer = setTimeout(() => {
-    isBtn1Loading = false;
-    loadingOverlay.classList.remove('is-visible');
-    loadingOverlay.setAttribute('aria-hidden', 'true');
+async function triggerPdfShare(file) {
+  try {
+    const shareData = { files: [file] };
+    const supportsShare = typeof navigator.share === 'function';
+    const canShareFiles =
+      supportsShare &&
+      (typeof navigator.canShare !== 'function' || navigator.canShare(shareData));
+
+    if (canShareFiles) {
+      await navigator.share(shareData);
+      return;
+    }
+
+    downloadPdfFallback(file);
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      return;
+    }
+    if (err && err.name === 'NotAllowedError') {
+      btn2SkipDelay = true;
+      return;
+    }
+    downloadPdfFallback(file);
+  } finally {
+    hideLoadingOverlay();
+    isActionLoading = false;
+  }
+}
+
+function startBtn1Flow() {
+  if (isActionLoading || !loadingOverlay) return;
+  isActionLoading = true;
+  showLoadingOverlay();
+
+  clearTimeout(actionLoadTimer);
+  actionLoadTimer = setTimeout(() => {
+    isActionLoading = false;
+    hideLoadingOverlay();
     openBottomSheet();
   }, BTN1_LOAD_DURATION);
 }
 
+function startBtn2Flow() {
+  if (isActionLoading || !loadingOverlay) return;
+
+  const fileToShare = currentPdfFile;
+  if (!fileToShare) {
+    if (pdfError) {
+      pdfError.textContent = 'Сначала загрузите PDF';
+      pdfError.hidden = false;
+    }
+    return;
+  }
+
+  isActionLoading = true;
+  showLoadingOverlay();
+
+  if (btn2SkipDelay) {
+    triggerPdfShare(fileToShare);
+    return;
+  }
+
+  clearTimeout(actionLoadTimer);
+  actionLoadTimer = setTimeout(() => {
+    hideLoadingOverlay();
+    triggerPdfShare(fileToShare);
+  }, BTN2_LOAD_DURATION);
+}
+
 if (btn1) {
   btn1.addEventListener('click', startBtn1Flow);
+}
+
+if (btn2) {
+  btn2.addEventListener('click', startBtn2Flow);
 }
 
 if (bottomSheetClose) {
