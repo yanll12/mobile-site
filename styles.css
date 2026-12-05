@@ -7,6 +7,9 @@
   --scrollbar-width: 2.5px;
   --scrollbar-length: 70%;
 
+  /* Размер/отдаление PDF (1 = впритык, 0.92 = чуть дальше, 0.85 = ещё дальше) */
+  --pdf-scale: 0.92;
+
   /* Верхняя панель за переключателем */
   --top-bar-bg: #ffffff;
   --top-bar-border: transparent;

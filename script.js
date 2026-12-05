@@ -687,15 +687,28 @@ syncTopOffset();
   );
 });
 
+function getPdfScaleSetting() {
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue('--pdf-scale')
+    .trim();
+  const parsed = parseFloat(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 0.92;
+  return clamp(parsed, 0.3, 1.5);
+}
+
 function getAvailablePdfSpace() {
   syncTopOffset();
-  const width = Math.max(pdfViewer ? pdfViewer.clientWidth : 320, 200);
+  const pdfScale = getPdfScaleSetting();
+  const baseWidth = Math.max(pdfViewer ? pdfViewer.clientWidth : 320, 200);
   const totalH = appScroll ? appScroll.clientHeight : window.innerHeight;
   const headerH = topHeaderEl ? topHeaderEl.offsetHeight : 54;
   const actionsH = topActionsEl ? topActionsEl.offsetHeight : 56;
   const bottomH = bottomActionsEl ? bottomActionsEl.offsetHeight : 160;
-  const height = Math.max(totalH - headerH - actionsH - bottomH, 180);
-  return { width, height };
+  const baseHeight = Math.max(totalH - headerH - actionsH - bottomH, 180);
+  return {
+    width: Math.floor(baseWidth * pdfScale),
+    height: Math.floor(baseHeight * pdfScale),
+  };
 }
 
 function refitPdfCanvases() {
