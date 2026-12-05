@@ -751,12 +751,23 @@ body {
 .bottom-sheet-header {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  height: 36px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
   flex-shrink: 0;
 }
 
+.bottom-sheet-title {
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--header-title-color);
+  word-break: break-word;
+}
+
 .bottom-sheet-close {
+  flex-shrink: 0;
   margin-right: -6px;
   display: inline-flex;
   align-items: center;
@@ -799,6 +810,58 @@ body {
   min-height: 0;
   overflow-y: auto;
   touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 4px 8px;
+}
+
+.bottom-sheet-toptext {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #3f3f46;
+  text-align: center;
+  word-break: break-word;
+}
+
+.bottom-sheet-image {
+  display: block;
+  width: min(185px, 52vw);
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.bottom-sheet-texts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: center;
+}
+
+.bottom-sheet-subtext {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #3f3f46;
+  word-break: break-word;
+}
+
+.bottom-sheet-maintext {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: var(--header-title-color);
+  word-break: break-word;
 }
 
 /* Появляющаяся на месте серая шапка «Скопировано» */

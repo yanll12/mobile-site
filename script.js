@@ -1543,8 +1543,9 @@ document.querySelectorAll('.variant2-copy-btn').forEach((button) => {
   });
 });
 
-// Страница настройки текстов Варианта 2 и сохранённого PDF
+// Страница настройки текстов Варианта 2, окна Кнопки 1 и сохранённого PDF
 const VARIANT2_STORAGE_KEY = 'shota-variant2-items';
+const SHEET_TEXTS_STORAGE_KEY = 'shota-sheet-texts';
 const settingsPage = document.getElementById('settings-page');
 const settingsDoneBtn = document.getElementById('settings-done-btn');
 const settingsFields = document.getElementById('settings-fields');
@@ -1552,6 +1553,65 @@ const settingsPdfStatus = document.getElementById('settings-pdf-status');
 const settingsPdfUpload = document.getElementById('settings-pdf-upload');
 const settingsPdfDelete = document.getElementById('settings-pdf-delete');
 const variant2Items = Array.from(document.querySelectorAll('.variant2-item'));
+
+const sheetTitleEl = document.getElementById('sheet-title');
+const sheetToptextEl = document.getElementById('sheet-toptext');
+const sheetSubtextEl = document.getElementById('sheet-subtext');
+const sheetMaintextEl = document.getElementById('sheet-maintext');
+const settingsSheetTitleInput = document.getElementById('settings-sheet-title');
+const settingsSheetToptextInput = document.getElementById('settings-sheet-toptext');
+const settingsSheetSubtextInput = document.getElementById('settings-sheet-subtext');
+const settingsSheetMaintextInput = document.getElementById('settings-sheet-maintext');
+
+function loadSavedSheetTexts() {
+  try {
+    const raw = localStorage.getItem(SHEET_TEXTS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function saveSheetTexts() {
+  try {
+    localStorage.setItem(
+      SHEET_TEXTS_STORAGE_KEY,
+      JSON.stringify({
+        title: sheetTitleEl ? sheetTitleEl.textContent : '',
+        toptext: sheetToptextEl ? sheetToptextEl.textContent : '',
+        subtext: sheetSubtextEl ? sheetSubtextEl.textContent : '',
+        maintext: sheetMaintextEl ? sheetMaintextEl.textContent : '',
+      })
+    );
+  } catch (err) {
+    // Игнорируем, если localStorage недоступен
+  }
+}
+
+function initSheetTextsSettings() {
+  const saved = loadSavedSheetTexts();
+  const pairs = [
+    { key: 'title', el: sheetTitleEl, input: settingsSheetTitleInput },
+    { key: 'toptext', el: sheetToptextEl, input: settingsSheetToptextInput },
+    { key: 'subtext', el: sheetSubtextEl, input: settingsSheetSubtextInput },
+    { key: 'maintext', el: sheetMaintextEl, input: settingsSheetMaintextInput },
+  ];
+
+  pairs.forEach(({ key, el, input }) => {
+    if (saved && typeof saved[key] === 'string' && el) {
+      el.textContent = saved[key];
+    }
+    if (input) {
+      input.value = el ? el.textContent : '';
+      input.addEventListener('input', () => {
+        if (el) el.textContent = input.value;
+        saveSheetTexts();
+      });
+    }
+  });
+}
 
 function loadSavedVariant2Items() {
   try {
@@ -1702,5 +1762,6 @@ async function restoreSavedPdf() {
   displayPdf(restoredFile, { persist: false });
 }
 
+initSheetTextsSettings();
 initVariant2Settings();
 restoreSavedPdf();

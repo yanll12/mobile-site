@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>Мобильный сайт</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
   <main class="app">
@@ -200,6 +200,28 @@
       </header>
       <div class="settings-scroll" id="settings-scroll">
         <div class="settings-section">
+          <div class="settings-section-title">Окно Кнопки 1</div>
+          <div class="settings-card">
+            <label class="settings-field">
+              <span class="settings-field-label">Заголовок сверху</span>
+              <input type="text" class="settings-input" id="settings-sheet-title" placeholder="Заголовок">
+            </label>
+            <label class="settings-field">
+              <span class="settings-field-label">Текст сверху картинки</span>
+              <input type="text" class="settings-input" id="settings-sheet-toptext" placeholder="Текст сверху картинки">
+            </label>
+            <label class="settings-field">
+              <span class="settings-field-label">Текст под картинкой</span>
+              <input type="text" class="settings-input" id="settings-sheet-subtext" placeholder="Обычный текст">
+            </label>
+            <label class="settings-field">
+              <span class="settings-field-label">Нижний крупный текст</span>
+              <input type="text" class="settings-input" id="settings-sheet-maintext" placeholder="Крупный текст">
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section">
           <div class="settings-section-title">Тексты в Варианте 2</div>
           <div class="settings-fields" id="settings-fields"></div>
         </div>
@@ -227,8 +249,9 @@
     </div>
 
     <div class="bottom-sheet-backdrop" id="bottom-sheet-backdrop" aria-hidden="true">
-      <div class="bottom-sheet" id="bottom-sheet" role="dialog" aria-modal="true" aria-label="Окно">
+      <div class="bottom-sheet" id="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div class="bottom-sheet-header">
+          <h2 class="bottom-sheet-title" id="sheet-title">Заголовок</h2>
           <button type="button" class="bottom-sheet-close" id="bottom-sheet-close" aria-label="Закрыть">
             <svg class="bottom-sheet-close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -236,7 +259,14 @@
             </svg>
           </button>
         </div>
-        <div class="bottom-sheet-body" id="bottom-sheet-body"></div>
+        <div class="bottom-sheet-body" id="bottom-sheet-body">
+          <p class="bottom-sheet-toptext" id="sheet-toptext">Текст сверху картинки</p>
+          <img class="bottom-sheet-image" id="sheet-image" src="qr.jpg" alt="QR код">
+          <div class="bottom-sheet-texts">
+            <p class="bottom-sheet-subtext" id="sheet-subtext">Обычный текст</p>
+            <p class="bottom-sheet-maintext" id="sheet-maintext">Крупный текст</p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -251,6 +281,6 @@
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-  <script src="script.js?v=12"></script>
+  <script src="script.js?v=14"></script>
 </body>
 </html>
