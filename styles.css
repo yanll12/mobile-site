@@ -855,3 +855,198 @@ body {
   line-height: 1.3;
   letter-spacing: 0.01em;
 }
+
+/* Страница настроек текста Варианта 2 */
+.settings-page {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  background-color: #f4f4f6;
+  transform: translate3d(-100%, 0, 0);
+  pointer-events: none;
+  will-change: transform;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-page.is-open {
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+.settings-header {
+  flex-shrink: 0;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.settings-header-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+}
+
+.settings-title {
+  padding: 0 72px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--header-title-color);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-done-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 36px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--btn-1-bg);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease;
+}
+
+.settings-done-btn:active {
+  opacity: 0.6;
+}
+
+.settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-section-title {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--variant2-label-color);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  border: 1px solid #ececef;
+}
+
+.settings-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--variant2-label-color);
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-field-label {
+  font-size: 12px;
+  color: var(--variant2-label-color);
+}
+
+.settings-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #e4e4e7;
+  border-radius: 10px;
+  background-color: #fafafa;
+  color: var(--variant2-value-color);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.3;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.settings-input:focus {
+  border-color: var(--btn-1-bg);
+  background-color: #ffffff;
+}
+
+.settings-pdf-status {
+  font-size: 14px;
+  color: var(--variant2-value-color);
+  word-break: break-word;
+}
+
+.settings-pdf-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.settings-btn {
+  flex: 1;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.settings-btn:active {
+  opacity: 0.8;
+  transform: scale(0.98);
+}
+
+.settings-btn-primary {
+  border: 1.5px solid var(--btn-1-bg);
+  background-color: var(--btn-1-bg);
+  color: #ffffff;
+}
+
+.settings-btn-danger {
+  border: 1.5px solid #f14635;
+  background-color: #ffffff;
+  color: #f14635;
+}
+
+.settings-btn[hidden] {
+  display: none;
+}

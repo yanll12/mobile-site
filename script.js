@@ -902,6 +902,10 @@ let currentPdfDoc = null;
 let currentObjectUrl = null;
 let currentPdfFile = null;
 
+const PDF_DB_NAME = 'shota-app-db';
+const PDF_STORE_NAME = 'files';
+const PDF_STORAGE_KEY = 'saved-pdf';
+
 function createShareablePdfFile(source, originalName) {
   const rawName = (originalName || 'document.pdf').trim();
   const safeName = rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
@@ -909,6 +913,80 @@ function createShareablePdfFile(source, originalName) {
     type: 'application/pdf',
     lastModified: Date.now(),
   });
+}
+
+function openPdfDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const request = indexedDB.open(PDF_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(PDF_STORE_NAME)) {
+        db.createObjectStore(PDF_STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function savePdfToStorage(buffer, name) {
+  try {
+    const db = await openPdfDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(PDF_STORE_NAME, 'readwrite');
+      tx.objectStore(PDF_STORE_NAME).put(
+        {
+          buffer,
+          name: name || 'document.pdf',
+          type: 'application/pdf',
+          savedAt: Date.now(),
+        },
+        PDF_STORAGE_KEY
+      );
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  } catch (err) {
+    // Игнорируем ошибку хранилища (например, приватный режим)
+  }
+}
+
+async function loadPdfFromStorage() {
+  try {
+    const db = await openPdfDb();
+    const record = await new Promise((resolve, reject) => {
+      const tx = db.transaction(PDF_STORE_NAME, 'readonly');
+      const request = tx.objectStore(PDF_STORE_NAME).get(PDF_STORAGE_KEY);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return record;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function deletePdfFromStorage() {
+  try {
+    const db = await openPdfDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(PDF_STORE_NAME, 'readwrite');
+      tx.objectStore(PDF_STORE_NAME).delete(PDF_STORAGE_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  } catch (err) {
+    // Игнорируем ошибку хранилища
+  }
 }
 
 function cleanupPdfResources() {
@@ -928,7 +1006,8 @@ function openFilePicker() {
   pdfInput.click();
 }
 
-function clearPdf() {
+function clearPdf(options = {}) {
+  const removeSaved = options.removeSaved !== false;
   renderSessionId += 1;
   cancelAnimationFrame(scrollAnimationFrame);
   clearTimeout(wheelReturnTimer);
@@ -937,6 +1016,9 @@ function clearPdf() {
   resetPdfZoom(false);
   cleanupPdfResources();
   currentPdfFile = null;
+  if (removeSaved) {
+    deletePdfFromStorage();
+  }
   pdfPagesInner.style.width = '';
   pdfPagesInner.style.height = '';
   pdfPagesInner.replaceChildren();
@@ -947,6 +1029,9 @@ function clearPdf() {
   if (pdfInput) pdfInput.value = '';
   if (appScroll) appScroll.scrollTop = 0;
   updateScrollbar(false);
+  if (typeof updateSettingsPdfUi === 'function') {
+    updateSettingsPdfUi();
+  }
 }
 
 function renderFallbackIframe(file) {
@@ -1059,7 +1144,8 @@ function cropPdfCanvasWhitespace(sourceCanvas) {
   return cropped;
 }
 
-async function displayPdf(file) {
+async function displayPdf(file, options = {}) {
+  const persist = options.persist !== false;
   const sessionId = ++renderSessionId;
   cancelAnimationFrame(scrollAnimationFrame);
   clearTimeout(wheelReturnTimer);
@@ -1071,6 +1157,9 @@ async function displayPdf(file) {
     file instanceof File && file.type === 'application/pdf'
       ? file
       : createShareablePdfFile(file, file.name);
+  if (typeof updateSettingsPdfUi === 'function') {
+    updateSettingsPdfUi();
+  }
 
   pdfError.hidden = true;
   pdfEmpty.hidden = true;
@@ -1086,17 +1175,31 @@ async function displayPdf(file) {
   await new Promise((resolve) => requestAnimationFrame(resolve));
   if (sessionId !== renderSessionId) return;
 
-  if (!window.pdfjsLib) {
+  let arrayBuffer = null;
+  try {
+    arrayBuffer = await file.arrayBuffer();
+    if (sessionId !== renderSessionId) return;
+
+    currentPdfFile = createShareablePdfFile(arrayBuffer.slice(0), file.name);
+    if (typeof updateSettingsPdfUi === 'function') {
+      updateSettingsPdfUi();
+    }
+
+    if (persist) {
+      savePdfToStorage(arrayBuffer.slice(0), currentPdfFile.name);
+    }
+  } catch (err) {
+    if (sessionId !== renderSessionId) return;
     renderFallbackIframe(file);
     return;
   }
 
+  if (!window.pdfjsLib) {
+    renderFallbackIframe(currentPdfFile || file);
+    return;
+  }
+
   try {
-    const arrayBuffer = await file.arrayBuffer();
-    if (sessionId !== renderSessionId) return;
-
-    currentPdfFile = createShareablePdfFile(arrayBuffer.slice(0), file.name);
-
     const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     if (sessionId !== renderSessionId) {
       pdfDoc.destroy();
@@ -1164,7 +1267,7 @@ async function displayPdf(file) {
     updateScrollbar(false);
   } catch (err) {
     if (sessionId !== renderSessionId) return;
-    renderFallbackIframe(file);
+    renderFallbackIframe(currentPdfFile || file);
   }
 }
 
@@ -1173,7 +1276,11 @@ if (pdfUploadBtn && pdfInput) {
 }
 
 if (pdfBackBtn) {
-  pdfBackBtn.addEventListener('click', clearPdf);
+  pdfBackBtn.addEventListener('click', () => {
+    if (typeof openSettingsPage === 'function') {
+      openSettingsPage();
+    }
+  });
 }
 
 if (pdfInput) {
@@ -1336,12 +1443,13 @@ if (bottomSheetBackdrop) {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (
-    event.key === 'Escape' &&
-    bottomSheetBackdrop &&
-    bottomSheetBackdrop.classList.contains('is-open')
-  ) {
+  if (event.key !== 'Escape') return;
+  if (bottomSheetBackdrop && bottomSheetBackdrop.classList.contains('is-open')) {
     closeBottomSheet();
+    return;
+  }
+  if (typeof closeSettingsPage === 'function' && settingsPage && settingsPage.classList.contains('is-open')) {
+    closeSettingsPage();
   }
 });
 
@@ -1434,3 +1542,165 @@ document.querySelectorAll('.variant2-copy-btn').forEach((button) => {
     showCopyToast();
   });
 });
+
+// Страница настройки текстов Варианта 2 и сохранённого PDF
+const VARIANT2_STORAGE_KEY = 'shota-variant2-items';
+const settingsPage = document.getElementById('settings-page');
+const settingsDoneBtn = document.getElementById('settings-done-btn');
+const settingsFields = document.getElementById('settings-fields');
+const settingsPdfStatus = document.getElementById('settings-pdf-status');
+const settingsPdfUpload = document.getElementById('settings-pdf-upload');
+const settingsPdfDelete = document.getElementById('settings-pdf-delete');
+const variant2Items = Array.from(document.querySelectorAll('.variant2-item'));
+
+function loadSavedVariant2Items() {
+  try {
+    const raw = localStorage.getItem(VARIANT2_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function saveVariant2Items() {
+  try {
+    const data = variant2Items.map((item) => {
+      const labelEl = item.querySelector('.variant2-label');
+      const valueEl = item.querySelector('.variant2-value');
+      return {
+        label: labelEl ? labelEl.textContent : '',
+        value: valueEl ? valueEl.textContent : '',
+      };
+    });
+    localStorage.setItem(VARIANT2_STORAGE_KEY, JSON.stringify(data));
+  } catch (err) {
+    // Игнорируем, если localStorage недоступен
+  }
+}
+
+function updateSettingsPdfUi() {
+  if (!settingsPdfStatus || !settingsPdfDelete || !settingsPdfUpload) return;
+  if (currentPdfFile) {
+    settingsPdfStatus.textContent = `Файл: ${currentPdfFile.name}`;
+    settingsPdfUpload.textContent = 'Заменить PDF';
+    settingsPdfDelete.hidden = false;
+  } else {
+    settingsPdfStatus.textContent = 'PDF не загружен';
+    settingsPdfUpload.textContent = 'Выбрать PDF';
+    settingsPdfDelete.hidden = true;
+  }
+}
+
+function initVariant2Settings() {
+  const saved = loadSavedVariant2Items();
+
+  variant2Items.forEach((item, index) => {
+    const labelEl = item.querySelector('.variant2-label');
+    const valueEl = item.querySelector('.variant2-value');
+
+    if (saved && saved[index]) {
+      if (labelEl && typeof saved[index].label === 'string') {
+        labelEl.textContent = saved[index].label;
+      }
+      if (valueEl && typeof saved[index].value === 'string') {
+        valueEl.textContent = saved[index].value;
+      }
+    }
+
+    if (!settingsFields) return;
+
+    const card = document.createElement('div');
+    card.className = 'settings-card';
+
+    const cardTitle = document.createElement('div');
+    cardTitle.className = 'settings-card-title';
+    cardTitle.textContent = `Блок ${index + 1}`;
+
+    const labelField = document.createElement('label');
+    labelField.className = 'settings-field';
+    const labelCaption = document.createElement('span');
+    labelCaption.className = 'settings-field-label';
+    labelCaption.textContent = 'Заголовок';
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'settings-input';
+    labelInput.placeholder = `Заголовок ${index + 1}`;
+    labelInput.value = labelEl ? labelEl.textContent : '';
+    labelInput.addEventListener('input', () => {
+      if (labelEl) labelEl.textContent = labelInput.value;
+      saveVariant2Items();
+    });
+    labelField.append(labelCaption, labelInput);
+
+    const valueField = document.createElement('label');
+    valueField.className = 'settings-field';
+    const valueCaption = document.createElement('span');
+    valueCaption.className = 'settings-field-label';
+    valueCaption.textContent = 'Текст';
+    const valueInput = document.createElement('input');
+    valueInput.type = 'text';
+    valueInput.className = 'settings-input';
+    valueInput.placeholder = `Текст ${index + 1}`;
+    valueInput.value = valueEl ? valueEl.textContent : '';
+    valueInput.addEventListener('input', () => {
+      if (valueEl) valueEl.textContent = valueInput.value;
+      saveVariant2Items();
+    });
+    valueField.append(valueCaption, valueInput);
+
+    card.append(cardTitle, labelField, valueField);
+    settingsFields.appendChild(card);
+  });
+
+  updateSettingsPdfUi();
+  if (settingsPage && 'inert' in settingsPage) {
+    settingsPage.inert = true;
+  }
+}
+
+function openSettingsPage() {
+  if (!settingsPage) return;
+  cancelVariantSwipe();
+  updateSettingsPdfUi();
+  if ('inert' in settingsPage) {
+    settingsPage.inert = false;
+  }
+  settingsPage.classList.add('is-open');
+  settingsPage.setAttribute('aria-hidden', 'false');
+}
+
+function closeSettingsPage() {
+  if (!settingsPage) return;
+  if (document.activeElement && settingsPage.contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
+  if ('inert' in settingsPage) {
+    settingsPage.inert = true;
+  }
+  settingsPage.classList.remove('is-open');
+  settingsPage.setAttribute('aria-hidden', 'true');
+}
+
+if (settingsDoneBtn) {
+  settingsDoneBtn.addEventListener('click', closeSettingsPage);
+}
+
+if (settingsPdfUpload) {
+  settingsPdfUpload.addEventListener('click', openFilePicker);
+}
+
+if (settingsPdfDelete) {
+  settingsPdfDelete.addEventListener('click', () => clearPdf({ removeSaved: true }));
+}
+
+async function restoreSavedPdf() {
+  const saved = await loadPdfFromStorage();
+  if (!saved || !saved.buffer) return;
+  const restoredFile = createShareablePdfFile(saved.buffer, saved.name);
+  displayPdf(restoredFile, { persist: false });
+}
+
+initVariant2Settings();
+restoreSavedPdf();

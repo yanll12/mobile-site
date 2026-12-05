@@ -10,13 +10,13 @@
   <meta name="theme-color" content="#ffffff">
   <title>Мобильный сайт</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=19">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
   <main class="app">
     <header class="top-header">
       <div class="top-header-row">
-        <button type="button" class="back-btn" id="pdf-back-btn" aria-label="Убрать PDF">
+        <button type="button" class="back-btn" id="pdf-back-btn" aria-label="Настройки">
           <svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="16.5 19.5 8 12 16.5 4.5"></polyline>
           </svg>
@@ -191,6 +191,32 @@
       <div class="page-scrollbar-thumb" id="page-scrollbar-thumb"></div>
     </div>
 
+    <section class="settings-page" id="settings-page" aria-hidden="true" aria-label="Настройка текста">
+      <header class="settings-header">
+        <div class="settings-header-row">
+          <h2 class="settings-title">Настройка текста</h2>
+          <button type="button" class="settings-done-btn" id="settings-done-btn">Готово</button>
+        </div>
+      </header>
+      <div class="settings-scroll" id="settings-scroll">
+        <div class="settings-section">
+          <div class="settings-section-title">Тексты в Варианте 2</div>
+          <div class="settings-fields" id="settings-fields"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">PDF документ</div>
+          <div class="settings-card settings-pdf-card">
+            <p class="settings-pdf-status" id="settings-pdf-status">PDF не загружен</p>
+            <div class="settings-pdf-actions">
+              <button type="button" class="settings-btn settings-btn-primary" id="settings-pdf-upload">Выбрать PDF</button>
+              <button type="button" class="settings-btn settings-btn-danger" id="settings-pdf-delete" hidden>Удалить PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div class="loading-overlay" id="loading-overlay" aria-hidden="true">
       <div class="loading-spinner" role="status" aria-label="Загрузка">
         <svg class="loading-spinner-svg" viewBox="0 0 44 44" aria-hidden="true">
@@ -225,6 +251,6 @@
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-  <script src="script.js?v=11"></script>
+  <script src="script.js?v=12"></script>
 </body>
 </html>
