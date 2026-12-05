@@ -10,7 +10,10 @@
   <meta name="theme-color" content="#ffffff">
   <title>Мобильный сайт</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=22">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
   <main class="app">
@@ -250,6 +253,7 @@
 
     <div class="bottom-sheet-backdrop" id="bottom-sheet-backdrop" aria-hidden="true">
       <div class="bottom-sheet" id="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <div class="bottom-sheet-handle" aria-hidden="true"></div>
         <div class="bottom-sheet-header">
           <h2 class="bottom-sheet-title" id="sheet-title">Заголовок</h2>
           <button type="button" class="bottom-sheet-close" id="bottom-sheet-close" aria-label="Закрыть">
