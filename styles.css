@@ -55,6 +55,12 @@
   --variant2-label-color: #8e8e93;
   --variant2-value-color: #18181b;
   --variant2-copy-color: #52525b;
+
+  /* Верхняя серая шапка «Скопировано» */
+  --copy-toast-bg: #545458;
+  --copy-toast-text: #ffffff;
+  --copy-toast-icon-bg: #34c759;
+  --copy-toast-check-color: #ffffff;
 }
 
 *,
@@ -788,4 +794,58 @@ body {
   min-height: 0;
   overflow-y: auto;
   touch-action: pan-y;
+}
+
+/* Выезжающая сверху серая шапка «Скопировано» */
+.copy-toast {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: calc(54px + env(safe-area-inset-top, 0px));
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+  background-color: var(--copy-toast-bg);
+  color: var(--copy-toast-text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+  transform: translateY(-105%);
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  will-change: transform, opacity;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.copy-toast.is-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.copy-toast-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--copy-toast-icon-bg);
+  color: var(--copy-toast-check-color);
+}
+
+.copy-toast-check {
+  width: 14px;
+  height: 14px;
+}
+
+.copy-toast-text {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
 }

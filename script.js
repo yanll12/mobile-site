@@ -1283,6 +1283,38 @@ function fallbackCopyText(text) {
   document.body.removeChild(textarea);
 }
 
+const copyToast = document.getElementById('copy-toast');
+const COPY_TOAST_DURATION = 2000;
+let copyToastTimer = null;
+
+function hideCopyToast() {
+  if (!copyToast) return;
+  copyToast.classList.remove('is-visible');
+  copyToast.setAttribute('aria-hidden', 'true');
+}
+
+function showCopyToast() {
+  if (!copyToast) return;
+  clearTimeout(copyToastTimer);
+  copyToast.classList.add('is-visible');
+  copyToast.setAttribute('aria-hidden', 'false');
+  copyToastTimer = setTimeout(hideCopyToast, COPY_TOAST_DURATION);
+}
+
+if (copyToast) {
+  copyToast.addEventListener('click', () => {
+    clearTimeout(copyToastTimer);
+    hideCopyToast();
+  });
+  copyToast.addEventListener(
+    'touchmove',
+    (event) => {
+      event.preventDefault();
+    },
+    { passive: false }
+  );
+}
+
 document.querySelectorAll('.variant2-copy-btn').forEach((button) => {
   button.addEventListener('click', () => {
     const item = button.closest('.variant2-item');
@@ -1290,5 +1322,6 @@ document.querySelectorAll('.variant2-copy-btn').forEach((button) => {
     const text = valueEl ? valueEl.textContent.trim() : '';
     if (!text) return;
     copyTextToClipboard(text);
+    showCopyToast();
   });
 });

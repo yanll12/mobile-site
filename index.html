@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>Мобильный сайт</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
   <main class="app">
@@ -213,9 +213,18 @@
         <div class="bottom-sheet-body" id="bottom-sheet-body"></div>
       </div>
     </div>
+
+    <div class="copy-toast" id="copy-toast" role="status" aria-live="polite" aria-hidden="true">
+      <span class="copy-toast-badge" aria-hidden="true">
+        <svg class="copy-toast-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="5 12.5 10 17.5 19 7.5"></polyline>
+        </svg>
+      </span>
+      <span class="copy-toast-text">Скопировано</span>
+    </div>
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-  <script src="script.js?v=9"></script>
+  <script src="script.js?v=10"></script>
 </body>
 </html>
